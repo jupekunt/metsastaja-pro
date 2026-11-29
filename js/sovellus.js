@@ -1,5 +1,5 @@
 // Metsästäjä Pron käyttöliittymä: jahdin tallennus, karttamerkinnät, metsästysalueet, saaliit ja havainnot.
-// Karttamoottori, tallennus (IndexedDB), lomake, paikannus ja sää ovat tiedostossa pohja.js. Kaikki tieto pysyy tämän laitteen selaimessa.
+// Karttamoottori (myös kompassi ja 3D-kallistus), tallennus (IndexedDB), lomake, paikannus, sää ja sadetutka ovat tiedostossa pohja.js. Kaikki tieto pysyy tämän laitteen selaimessa.
 'use strict';
 const nopeus = ms => ms * 3.6;                                        // näytetään aina km/h
 const km = m => m < 1000 ? Math.round(m) + ' m' : n(m / 1000, m < 10000 ? 2 : 1) + ' km';
@@ -12,8 +12,8 @@ const merkkiAvain = nimi => Object.keys(MERKIT).find(k => MERKIT[k][0] === nimi)
 const LAJIT = ['Hirvi', 'Valkohäntäpeura', 'Metsäkauris', 'Kuusipeura', 'Villisika', 'Karhu', 'Metsäjänis', 'Rusakko', 'Kettu', 'Supikoira', 'Mäyrä', 'Näätä', 'Minkki', 'Majava',
   'Metso', 'Teeri', 'Pyy', 'Riekko', 'Fasaani', 'Sepelkyyhky', 'Sinisorsa', 'Tavi', 'Telkkä', 'Metsähanhi', 'Merihanhi', 'Kanadanhanhi', 'Varis', 'Muu'];
 function uusiTila() {
-  return { as: { kartta: 'topo', mmlAvain: '', seuranta: false, tuuli: false, rajavaroitus: true, merkitKartalla: true, saaliitKartalla: true },
-    merkit: [], alueet: [], saaliit: [], paikat: [], saajono: [], kopio: null, sij: null };
+  return { as: { kartta: 'topo', mmlAvain: '', seuranta: false, tuuli: false, tutka: false, keulaYlos: false, kartta3d: false, rajavaroitus: true, merkitKartalla: true, saaliitKartalla: true },
+    merkit: [], alueet: [], saaliit: [], paikat: [], saajono: [], kopio: null, sij: null, nav: null };
 }
 
 let T, matkat = [], tal, nakyma = 'kartta', valittu = null, vuosi = String(new Date().getFullYear());
@@ -82,14 +82,18 @@ const PIN = '<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 
 // Päänäkymä: koko ruudun maastokartta. Päällä nopeus ja kulkusuunta, kartan napit ja jahdin tila.
 function nKartta() {
   const palkki = piirto ? '<div class="kreitti" id="kPiirto"><div class="v"><b>Piirrä alueen raja</b><span id="pTeksti"></span></div><button data-a="piirtoKumoa" aria-label="Poista viimeisin piste" title="Poista viimeisin piste">↶</button><button data-a="piirtoValmis" class="on" aria-label="Valmis" title="Valmis">✓</button><button data-a="piirtoPeru" aria-label="Peruuta" title="Peruuta">✕</button></div>'
+    : T.nav ? '<div class="kreitti knav" id="kNav"><i class="navnuoli" id="nNuoli"><svg viewBox="0 0 24 24"><path d="M12 2.5l6.5 17.5-6.5-3.8-6.5 3.8z"/></svg></i><div class="v"><b id="nNimi">' + e(T.nav.nimi) + '</b><span id="nTieto"></span></div><button data-a="navLopeta" aria-label="Lopeta navigointi" title="Lopeta navigointi">✕</button></div>'
     : naytetty ? '<div class="kreitti" id="kJalki"><div class="v"><b>' + e(naytetty.nimi) + '</b><span>Aiemman jahdin jälki · ' + km(naytetty.matka) + '</span></div><button data-a="jalkiPois" aria-label="Poista jälki kartalta" title="Poista jälki kartalta">✕</button></div>' : '';
-  return '<div class="kokok' + (palkki ? ' onreitti' : '') + '"><canvas class="kartta taysi" id="lKartta"></canvas>' +
+  return '<div class="kokok' + (palkki ? ' onreitti' : '') + '"><canvas class="kartta taysi" id="lKartta"></canvas><canvas class="kmerkit3d" id="kMerkit3d" hidden></canvas>' +
     '<div class="kyla"><div class="kmittari"><div class="knop"><b id="kNopeus">–</b><span>km/h</span></div><div class="ksuu"><b id="kSuunta">–</b><span id="kIlmans"></span></div><div class="krajat" id="kRaja" hidden></div></div><button class="ktuuli" id="kTuuli" data-a="tuuliAika" hidden title="Vaihda ennusteen ajankohtaa"><b></b><span></span></button></div>' +
     '<div class="knapit"><button data-a="keskita" id="lKarttaK" aria-label="Keskitä omaan sijaintiin" title="Keskitä omaan sijaintiin">' + KESKITA + '</button>' +
+    '<button data-a="kompassi" id="kKompassi" aria-label="Käännä kartta kulkusuuntaan" title="Pohjoinen ylös / kulkusuunta ylös / 3D"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6"/><path d="M12 3.6l3.1 8.4H8.9z" fill="#e01b24" stroke="none"/><path d="M12 20.4L8.9 12h6.2z" fill="#9aa7b1" stroke="none"/></svg></button>' +
     '<button data-a="zoom" data-id="1" aria-label="Lähennä">+</button><button data-a="zoom" data-id="-1" aria-label="Loitonna">−</button>' +
     '<button data-a="merkki" aria-label="Lisää merkintä" title="Lisää merkintä">' + PIN + '</button>' +
+    '<button data-a="nav" id="kNavNappi" aria-label="Navigoi kohteeseen" title="Navigoi kohteeseen"><svg viewBox="0 0 24 24"><path d="M12 2.5l6.5 17.5-6.5-3.8-6.5 3.8z"/></svg></button>' +
     '<button data-a="kartat" aria-label="Karttapohja ja tasot" title="Karttapohja ja tasot"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg></button></div>' +
-    '<button class="ktila" id="kTila" data-a="jahtiSivu"></button>' + palkki + '<div class="ktekija">' + kartta().tekija + '</div></div>';
+    '<button class="ktutka" id="kTutka" data-a="tutkaAnim" hidden title="Näytä viimeisen tunnin sadekuvat liikkuvana"><b></b><span></span></button>' +
+    '<button class="ktila" id="kTila" data-a="jahtiSivu"></button>' + palkki + '<div class="ktekija"><span id="kTekija">' + kartta().tekija + '</span><span id="kTutkaL" hidden></span></div></div>';
 }
 function paivitaLive() {
   const f = gps.viime, m = tal.m, jahdissa = tal.tila === 'matka', paalla = watchId != null, sog = sogNyt();
@@ -103,6 +107,7 @@ function paivitaLive() {
     const t = $('#kTila'); t.className = 'ktila' + (jahdissa ? ' rec' : paalla ? ' odota' : '');
     t.textContent = jahdissa ? 'Jahti käynnissä · ' + km(m.matka) + ' · ' + kesto(((f ? f.t : Date.now()) - m.alku) / 1000) : paalla ? 'GPS päällä · aloita jahti' : (gps.virhe ? 'Sijaintia ei saada' : 'GPS ei ole päällä');
     const pt = $('#pTeksti'); if (pt && piirto) pt.textContent = 'Napauta rajan kulmapisteet kartalle · ' + piirto.p.length + (piirto.p.length === 1 ? ' piste' : ' pistettä') + (piirto.p.length >= 3 ? ' · ' + n(alueMitat(piirto.p).ha) + ' ha' : '');
+    navPaivita();
   }
   if (!$('#lTila')) return;
   $('#lPallo').className = 'pallo' + (jahdissa ? ' rec' : paalla ? ' odota' : '');
@@ -176,7 +181,7 @@ function nLisaa() {
   const vanha = kopioVanha(), K = kartta();
   return '<div class="kortti"><h2>Sijainti (GPS)</h2><div class="pieni" id="gpsTila"></div><div class="napit"><button class="nappi paa" data-a="gpsLupa">Pyydä sijaintilupa ja käynnistä GPS</button></div>' +
     '<div class="pieni">Jos puhelin ei kysy lupaa tai lupa on estetty, salli sijainti puhelimen asetuksista ja paina nappia uudelleen. <b>iPhone ja iPad:</b> Asetukset → Tietosuoja ja suojaus → Sijaintipalvelut päälle → Safari-sivustot → "Kysy" tai "Appia käytettäessä" ja Tarkka sijainti päälle. <b>Android:</b> Asetukset → Sijainti päälle; Chromessa osoiterivin lukko → Käyttöoikeudet → Sijainti → Salli. Valikoiden nimet vaihtelevat hieman laitteen ja version mukaan.</div></div>' +
-    '<div class="kortti"><h2>Karttapohja</h2><label class="kytkin"><span>Kartta</span><select data-c="kartta">' + Object.values(KARTAT).map(k => '<option value="' + k.id + '"' + (k === K ? ' selected' : '') + (k.avain && !T.as.mmlAvain ? ' disabled' : '') + '>' + k.nimi + (k.avain && !T.as.mmlAvain ? ' – vaatii avaimen' : '') + '</option>').join('') + '</select></label>' +
+    '<div class="kortti"><h2>Karttapohja</h2><label class="kytkin"><span>Kartta</span><select data-c="kartta">' + Object.values(KARTAT).map(k => '<option value="' + k.id + '"' + (k === K ? ' selected' : '') + (k.vaatiiAvaimen && !T.as.mmlAvain ? ' disabled' : '') + '>' + k.nimi + (k.vaatiiAvaimen && !T.as.mmlAvain ? ' – vaatii avaimen' : '') + '</option>').join('') + '</select></label>' +
     '<div class="rivi" data-a="mmlAvain"><div class="v"><b>Maanmittauslaitoksen API-avain</b><span class="pieni">' + (T.as.mmlAvain ? 'Avain on tallennettu tälle laitteelle (' + T.as.mmlAvain.length + ' merkkiä).' : 'Ei asetettu. Avaimella saat käyttöön Maanmittauslaitoksen maastokartan ja ilmakuvan sekä karttojen latauksen talteen.') + '</span></div><span class="pieni">' + (T.as.mmlAvain ? 'Vaihda' : 'Aseta') + '</span></div>' +
     '<div class="pieni">Ilman avainta käytössä on OpenTopoMap-maastokartta ja OpenStreetMap. Maanmittauslaitoksen avain on maksuton: se luodaan Maanmittauslaitoksen OmaTili-palvelussa (kohta API-avain), ja liitetään tähän. Avain tallentuu vain tälle laitteelle ja varmuuskopioon.</div></div>' +
     '<div class="kortti"><h2>Metsästysalueet</h2>' + (T.alueet.length ? T.alueet.map(a => { const mi = alueMitat(a.p); return '<div class="rivi" data-a="alue" data-id="' + a.id + '"><div class="v"><b>' + e(a.nimi) + '</b><span class="pieni">' + n(mi.ha) + ' ha · rajaa ' + km(mi.piiri) + (a.varoita ? ' · rajavaroitus päällä' : '') + '</span></div><span class="pieni">Muokkaa</span></div>'; }).join('') : '<div class="pieni">Ei alueita. Piirrä seuran tai oman metsästysalueen raja kartalle, niin sovellus näyttää sen ja varoittaa rajan lähestyessä.</div>') +
@@ -213,16 +218,17 @@ function piirra() {
 const MML = (taso, paate) => (z, x, y) => 'https://avoin-karttakuva.maanmittauslaitos.fi/avoin/wmts/1.0.0/' + taso + '/default/WGS84_Pseudo-Mercator/' + z + '/' + y + '/' + x + '.' + paate + '?api-key=' + encodeURIComponent(T.as.mmlAvain);
 const KARTAT = {
   topo: { id: 'topo', nimi: 'Maastokartta (OpenTopoMap)', maxZ: 17, talteen: true, tekija: 'Kartta © OpenStreetMapin tekijät, SRTM · tyyli © OpenTopoMap (CC BY-SA)', url: (z, x, y) => 'https://tile.opentopomap.org/' + z + '/' + x + '/' + y + '.png' },
-  mml: { id: 'mml', nimi: 'Maastokartta (Maanmittauslaitos)', maxZ: 16, talteen: true, lataus: true, avain: true, tekija: 'Maastokartta © Maanmittauslaitos, CC BY 4.0', url: MML('maastokartta', 'png') },
-  orto: { id: 'orto', nimi: 'Ilmakuva (Maanmittauslaitos)', maxZ: 16, talteen: true, lataus: true, avain: true, tekija: 'Ilmakuva © Maanmittauslaitos, CC BY 4.0', url: MML('ortokuva', 'jpg') },
+  mml: { id: 'mml', nimi: 'Maastokartta (Maanmittauslaitos)', maxZ: 16, talteen: true, lataus: true, vaatiiAvaimen: true, tekija: 'Maastokartta © Maanmittauslaitos, CC BY 4.0', url: MML('maastokartta', 'png') },
+  orto: { id: 'orto', nimi: 'Ilmakuva (Maanmittauslaitos)', maxZ: 16, talteen: true, lataus: true, vaatiiAvaimen: true, tekija: 'Ilmakuva © Maanmittauslaitos, CC BY 4.0', url: MML('ortokuva', 'jpg') },
   osm: { id: 'osm', nimi: 'Tiekartta (OpenStreetMap)', maxZ: 18, talteen: false, tekija: 'Kartta © OpenStreetMapin tekijät. Näkyy vain verkossa.', url: (z, x, y) => 'https://tile.openstreetmap.org/' + z + '/' + x + '/' + y + '.png' }
 };
-const kartta = () => { const K = KARTAT[T.as.kartta] || KARTAT.topo; return K.avain && !T.as.mmlAvain ? KARTAT.topo : K; };
+const kartta = () => { const K = KARTAT[T.as.kartta] || KARTAT.topo; return K.vaatiiAvaimen && !T.as.mmlAvain ? KARTAT.topo : K; };
+const nayttoKartta = () => kartta();      // pohjan karttamoottori kysyy näytettävän kartan tästä (Kippari vaihtaa karttaa alueen mukaan, Metsästäjä ei)
 async function lataaLaatat(K, lista, edistys, tila) {
   let i = 0, ok = 0, ennestaan = 0, puuttuu = 0;
   const tyo = async () => {
     while (i < lista.length && !tila.peru) {
-      const [z, x, y] = lista[i++], avain = K.id + '/' + z + '/' + x + '/' + y;
+      const [z, x, y] = lista[i++], avain = laattaAvain(K) + z + '/' + x + '/' + y;
       try {
         if (await DB.onko('laatat', avain)) ennestaan++;
         else { const b = await haeKuva(K.url(z, x, y), 4, true); if (b) { await DB.put('laatat', b, avain); ok++; } else puuttuu++; }
@@ -269,16 +275,94 @@ async function paivitaKarttaTila() {
 }
 
 // ---------- kartan päälle piirrettävät tiedot ----------
-function lisatAjasta() { if (!T.as.tuuli) return; clearTimeout(lisa.ajastin); lisa.ajastin = setTimeout(lisatPaivita, 1200); }
+function lisatAjasta() { if (!T.as.tuuli && !T.as.tutka) return; clearTimeout(lisa.ajastin); lisa.ajastin = setTimeout(lisatPaivita, 1200); }
 function lisatPaivita() {
-  if (nakyma !== 'kartta' || !kLive || !kLive.cv.isConnected || !navigator.onLine || !T.as.tuuli) return;
-  if ((!lisa.tuuli || Date.now() - lisa.tuuli.aika > 30 * 60000 || siirtynyt(lisa.tuuli.nakyma)) && !(lisa.tuuliVirhe && Date.now() - lisa.tuuliVirhe < 30000)) tuuliHae();
+  if (nakyma !== 'kartta' || !kLive || !kLive.cv.isConnected || !navigator.onLine) return;
+  if (T.as.tuuli && (!lisa.tuuli || Date.now() - lisa.tuuli.aika > 30 * 60000 || siirtynyt(lisa.tuuli.nakyma)) && !(lisa.tuuliVirhe && Date.now() - lisa.tuuliVirhe < 30000)) tuuliHae();
+  if (T.as.tutka && Date.now() - tutka.aika > 150000 && !(tutka.virhe && Date.now() - tutka.virhe < 30000)) tutkaHae();
 }
 // Piirtää alueet, jäljet, merkinnät, saaliit ja tuulen sekä kirjaa napautettavat kohteet (lisa.osumat).
+// ---------- navigointi kohteeseen ----------
+// T.nav = {lat, lon, nimi, perilla}: kohde säilyy, kunnes navigointi lopetetaan (myös sovelluksen uudelleenkäynnistyksen yli).
+// Opastus on suora suunta ja etäisyys kohteeseen: maastossa ei ole reititystä, joten viiva kulkee suoraan esteiden yli.
+const NAV_PERILLA = 25;            // m: GPS:n tarkkuus on metsässä usein 5–20 m
+const NAV_NOPEUS = 3 / 3.6;        // m/s: kävely maastossa, tuloajan karkea arvio
+const navPaikka = () => { const f = gps.viime; return f && watchId != null ? [f.lat, f.lon, true] : T.sij ? [T.sij[0], T.sij[1], false] : null; };
+// Suunta kulkusuuntaan nähden sanoina, kun liikutaan (kulkusuunta tiedossa), muuten null.
+function navSuhde(s) {
+  const f = gps.viime; if (kulku == null || !f || watchId == null || sogNyt() < 0.4) return null;
+  const ero = ((s - kulku) % 360 + 540) % 360 - 180, a = Math.abs(Math.round(ero));
+  return a <= 15 ? 'suoraan edessä' : a >= 150 ? 'takanasi' : (ero > 0 ? 'oikealla ' : 'vasemmalla ') + a + '°';
+}
+function navAloita(k) {
+  T.nav = { lat: +k.lat.toFixed(6), lon: +k.lon.toFixed(6), nimi: k.nimi || 'Kohde', perilla: false }; talletaT();
+  if (watchId == null) seurantaPaalle(true);
+  const p = navPaikka(); nakyma = 'kartta'; if (p) lv.seuraa = true; piirra();
+  ilmoita('Navigointi: ' + T.nav.nimi + (p ? ' · ' + km(etaisyys(p[0], p[1], T.nav.lat, T.nav.lon)) : ' · odotetaan sijaintia'));
+}
+// Päivittää navigointipalkin (nimi, suunta, etäisyys, tuloaika, nuoli) ja hälyttää perille tultaessa. Kutsutaan jokaisella paikannuksella (paivitaLive).
+function navPaivita() {
+  const el = $('#kNav'); if (!el || !T.nav) return;
+  const k = T.nav, p = navPaikka(), nuoli = $('#nNuoli'), tieto = $('#nTieto');
+  if (!p) { tieto.textContent = 'Odotetaan sijaintia – käynnistä GPS.'; nuoli.style.transform = ''; el.dataset.d = ''; return; }
+  const d = etaisyys(p[0], p[1], k.lat, k.lon), s = suuntima(p[0], p[1], k.lat, k.lon);
+  if (p[2] && d < NAV_PERILLA && !k.perilla) { k.perilla = true; talletaT(); halyta('Perillä: ' + k.nimi); }
+  else if (k.perilla && d > 3 * NAV_PERILLA) { k.perilla = false; talletaT(); }
+  el.classList.toggle('perilla', !!k.perilla); el.dataset.d = Math.round(d); el.dataset.s = Math.round(s);
+  $('#nNimi').textContent = (k.perilla ? 'Perillä: ' : '') + k.nimi;
+  const suhde = navSuhde(s), min = Math.max(1, Math.round(d / NAV_NOPEUS / 60));
+  tieto.textContent = k.perilla ? 'Kohde on GPS:n tarkkuuden rajoissa (' + km(d) + ').' : km(d) + ' · ' + Math.round(s) + '° ' + ilmansuunta(s) + (suhde ? ' · ' + suhde : '') + ' · noin ' + kesto(min * 60) + ' kävellen' + (p[2] ? '' : ' (viimeisin sijainti)');
+  // nuoli osoittaa kohteen suuntaan kartalla sellaisena kuin kartta on ruudulla (käännetty kartta huomioituna)
+  nuoli.style.transform = 'rotate(' + Math.round(s + (kLive && kLive.kierto ? kLive.kierto / RAD : 0)) + 'deg)';
+}
+// Valintaikkuna: lähimmät merkinnät, jahdin alkupiste, kohta kartalta tai navigoinnin lopetus.
+function navIkkuna() {
+  const d = $('#dlg'), p = navPaikka(), ma = p ? k => Object.assign(k, { d: etaisyys(p[0], p[1], k.lat, k.lon) }) : k => k;
+  // lähimmät 12 merkintää etäisyyden mukaan; jahdin aikana ensimmäisenä jahdin alkupiste (yleensä auto)
+  const lista = T.merkit.map(m => ma({ lat: m.lat, lon: m.lon, nimi: m.nimi || (MERKIT[m.laji] || MERKIT.muu)[0], kuvaus: (MERKIT[m.laji] || MERKIT.muu)[0], laji: m.laji })).sort((a, b) => (a.d || 0) - (b.d || 0)).slice(0, 12);
+  if (tal.tila === 'matka' && tal.m && tal.m.pisteet.length) { const q = tal.m.pisteet[0]; lista.unshift(ma({ lat: q[1], lon: q[2], nimi: 'Jahdin alkupiste', kuvaus: 'klo ' + klo(tal.m.alku) })); }
+  d.innerHTML = '<form method="dialog"><h3>Navigoi kohteeseen</h3>' +
+    (T.nav ? '<div class="pieni">Nyt: <b>' + e(T.nav.nimi) + '</b></div><button type="button" class="nappi vaara" id="nLopeta">Lopeta navigointi</button>' : '') +
+    (lista.length ? '<div class="plista">' + lista.map((k, i) => '<div class="rivi" data-nav="' + i + '"><span class="lajimerkki" style="background:' + (k.laji ? (MERKIT[k.laji] || MERKIT.muu)[1] : '#e8590c') + '">' + (k.laji ? (MERKIT[k.laji] || MERKIT.muu)[2] : '⚑') + '</span><div class="v"><b>' + e(k.nimi) + '</b><span class="pieni">' + e(k.kuvaus) + (k.d != null ? ' · ' + km(k.d) : '') + '</span></div></div>').join('') + '</div>'
+      : '<div class="pieni">Ei merkintöjä. Lisää kohteita merkintänapista, tai valitse kohta kartalta.</div>') +
+    '<button type="button" class="nappi" id="nKartta">Valitse kohta kartalta</button>' +
+    '<div class="pieni">Opastus näyttää suoran suunnan ja etäisyyden kohteeseen. Viiva ei kierrä soita, vesistöjä eikä muita esteitä – katso maasto kartalta.</div>' +
+    '<div class="napit"><button type="button" class="nappi" id="nPeru">Sulje</button></div></form>';
+  d.querySelectorAll('[data-nav]').forEach(r => r.onclick = () => { d.close(); navAloita(lista[+r.dataset.nav]); });
+  if (T.nav) d.querySelector('#nLopeta').onclick = () => { d.close(); A.navLopeta(); };
+  d.querySelector('#nKartta').onclick = () => { d.close(); nakyma = 'kartta'; piirra(); ilmoita('Napauta kohdetta kartalla.'); napautusCb = (la, lo) => { napautusCb = null; navAloita({ lat: la, lon: lo, nimi: 'Valittu kohta' }); }; };
+  d.querySelector('#nPeru').onclick = () => d.close();
+  d.showModal();
+}
+// Lisää lomakkeeseen (merkintä, saalis, havainto) napin "Navigoi tänne".
+function navNappi(k) {
+  const n = $('#dlg .napit'); if (!n || k.lat == null) return;
+  n.insertAdjacentHTML('afterbegin', '<button type="button" class="nappi" id="fNav">Navigoi tänne</button>');
+  $('#fNav').onclick = () => { $('#dlg').close(); navAloita(k); };
+}
+function navIkoni(c) {
+  c.beginPath(); c.arc(0, 0, 12, 0, 7); c.fillStyle = '#e8590c'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#fff'; c.stroke();
+  c.fillStyle = '#fff'; c.fillRect(-4.5, -7, 1.8, 14); c.beginPath(); c.moveTo(-2.7, -7); c.lineTo(6, -4); c.lineTo(-2.7, -1); c.closePath(); c.fill();
+}
+
+// Merkinnän ja kirjauksen kuvakkeet kohdan (0, 0) ympärille: samat litteällä kartalla ja 3D-näkymän pystykylteissä.
+function merkkiIkoni(c, m) {
+  const L = MERKIT[m.laji] || MERKIT.muu;
+  c.beginPath(); c.arc(0, 0, 11, 0, 7); c.fillStyle = L[1]; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#fff'; c.stroke();
+  c.font = '700 12px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText(L[2], 0, .5);
+}
+function saalisIkoni(c, s) {
+  c.beginPath(); c.moveTo(0, -9); c.lineTo(9, 0); c.lineTo(0, 9); c.lineTo(-9, 0); c.closePath(); c.fillStyle = s.tyyppi === 'saalis' ? '#c0392b' : '#1565c0'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke();
+}
 function piirraLisat(c, X, Y, W, H, z) {
-  lisa.osumat = [];
+  lisa.osumat = []; lisa.kyltit = [];
+  piirraTutka(c, X, Y, W, H);
+  // 3D-näkymässä merkinnät ja kirjaukset näytetään pystykyltteinä (merkit3d), muuten litteinä kuvakkeina kartan pinnassa
+  const k3d = !!(kLive && kLive.kall && c.canvas === kLive.cv);
   const sisalla = (x, y) => x > -30 && y > -30 && x < W + 30 && y < H + 30;
-  const teksti = (s, x, y, koko, vari) => { c.font = '600 ' + koko + 'px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(255,255,255,.92)'; c.strokeText(s, x, y); c.fillStyle = vari; c.fillText(s, x, y); };
+  // pysty(): kun kartta on käännetty kulkusuuntaan, kuvakkeet ja tekstit käännetään takaisin pystyyn
+  const teksti = (s, x, y, koko, vari) => { pysty(c, x, y); c.font = '600 ' + koko + 'px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(255,255,255,.92)'; c.strokeText(s, x, y); c.fillStyle = vari; c.fillText(s, x, y); c.restore(); };
+  const ikoni = (f, d, x, y) => { pysty(c, x, y); c.translate(x, y); f(c, d); c.restore(); };
   const viiva = (p, kiinni) => { c.beginPath(); p.forEach((q, i) => i ? c.lineTo(X(q[1]), Y(q[0])) : c.moveTo(X(q[1]), Y(q[0]))); if (kiinni) c.closePath(); };
   c.lineJoin = c.lineCap = 'round';
   for (const a of T.alueet) {
@@ -292,18 +376,27 @@ function piirraLisat(c, X, Y, W, H, z) {
     if (piirto.p.length > 1) { viiva(piirto.p, piirto.p.length > 2); c.fillStyle = 'rgba(232,89,12,.10)'; if (piirto.p.length > 2) c.fill(); c.lineWidth = 5; c.strokeStyle = '#fff'; c.stroke(); c.lineWidth = 2.6; c.strokeStyle = '#e8590c'; c.stroke(); }
     piirto.p.forEach((q, i) => { c.beginPath(); c.arc(X(q[1]), Y(q[0]), i === piirto.p.length - 1 ? 7 : 5, 0, 7); c.fillStyle = '#e8590c'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(); });
   }
+  // Navigoinnin kohde: oranssi katkoviiva omasta sijainnista (pehmeästi liikkuva merkki, jos on) kohteeseen ja kohteen merkki
+  if (T.nav) {
+    const b = kLive && c.canvas === kLive.cv && kLive.vene, p = b ? [b.lat, b.lon] : navPaikka(), tx = X(T.nav.lon), ty = Y(T.nav.lat);
+    if (p) { for (const [w, vari, katko] of [[7, 'rgba(255,255,255,.9)', []], [3.5, '#e8590c', [12, 8]]]) { c.setLineDash(katko); c.lineWidth = w; c.strokeStyle = vari; c.beginPath(); c.moveTo(X(p[1]), Y(p[0])); c.lineTo(tx, ty); c.stroke(); } c.setLineDash([]); }
+    c.beginPath(); c.arc(tx, ty, NAV_PERILLA * 256 * 2 ** z / (40075016 * Math.cos(T.nav.lat * RAD)), 0, 7); c.fillStyle = 'rgba(232,89,12,.12)'; c.fill();      // perillä-säde kartan mittakaavassa
+    if (k3d) lisa.kyltit.push({ x: tx, y: ty, laji: 'nav', d: T.nav, ikoni: navIkoni, nimi: T.nav.nimi, vari: '#a63c00' });
+    else { ikoni(navIkoni, null, tx, ty); if (z >= 12) teksti(T.nav.nimi, tx, ty + 14, 12, '#a63c00'); }
+  }
   if (T.as.saaliitKartalla && z >= 9) for (const s of T.saaliit) {
-    if (s.lat == null) continue; const x = X(s.lon), y = Y(s.lat); if (!sisalla(x, y)) continue; const sa = s.tyyppi === 'saalis';
-    c.beginPath(); c.moveTo(x, y - 9); c.lineTo(x + 9, y); c.lineTo(x, y + 9); c.lineTo(x - 9, y); c.closePath(); c.fillStyle = sa ? '#c0392b' : '#1565c0'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke();
-    if (z >= 14) teksti(s.laji + (s.maara > 1 ? ' × ' + s.maara : ''), x, y + 11, 11.5, sa ? '#8f1d12' : '#0d47a1');
+    if (s.lat == null) continue; const x = X(s.lon), y = Y(s.lat); if (!sisalla(x, y)) continue; const sa = s.tyyppi === 'saalis', nimi = s.laji + (s.maara > 1 ? ' × ' + s.maara : '');
     lisa.osumat.push({ x, y, r: 22, laji: 'saalis', d: s });
+    if (k3d) { lisa.kyltit.push({ x, y, laji: 'saalis', d: s, ikoni: saalisIkoni, nimi, vari: sa ? '#8f1d12' : '#0d47a1' }); continue; }
+    ikoni(saalisIkoni, s, x, y);
+    if (z >= 14) teksti(nimi, x, y + 11, 11.5, sa ? '#8f1d12' : '#0d47a1');
   }
   if (T.as.merkitKartalla && z >= 8) for (const m of T.merkit) {
-    const x = X(m.lon), y = Y(m.lat); if (!sisalla(x, y)) continue; const L = MERKIT[m.laji] || MERKIT.muu;
-    c.beginPath(); c.arc(x, y, 11, 0, 7); c.fillStyle = L[1]; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#fff'; c.stroke();
-    c.font = '700 12px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText(L[2], x, y + .5);
-    if (z >= 13 && m.nimi) teksti(m.nimi, x, y + 13, 12, '#12222f');
+    const x = X(m.lon), y = Y(m.lat); if (!sisalla(x, y)) continue;
     lisa.osumat.push({ x, y, r: 24, laji: 'merkki', d: m });
+    if (k3d) { lisa.kyltit.push({ x, y, laji: 'merkki', d: m, ikoni: merkkiIkoni, nimi: m.nimi || (MERKIT[m.laji] || MERKIT.muu)[0], vari: '#12222f' }); continue; }
+    ikoni(merkkiIkoni, m, x, y);
+    if (z >= 13 && m.nimi) teksti(m.nimi, x, y + 13, 12, '#12222f');
   }
   const tuuli = T.as.tuuli && lisa.tuuli, i = TUNNIT[lisa.tunti];
   if (tuuli) for (const p of tuuli.p) {
@@ -328,7 +421,41 @@ function piirraLisat(c, X, Y, W, H, z) {
 // Kartan napautus: avaa lähimmän merkinnän tai kirjauksen.
 function karttaNapautus(x, y) {
   let paras = null, pd = Infinity; for (const o of lisa.osumat) { const d = Math.hypot(o.x - x, o.y - y); if (d <= o.r && d < pd) { pd = d; paras = o; } }
-  if (paras) paras.laji === 'merkki' ? A.merkkiMuokkaa(paras.d.id) : A.saalis(paras.d.id);
+  if (paras) paras.laji === 'merkki' ? A.merkkiMuokkaa(paras.d.id) : paras.laji === 'nav' ? navIkkuna() : A.saalis(paras.d.id);
+}
+// 3D-näkymän pystykyltit: merkinnät ja kirjaukset tolpan päässä kallistetun kartan päällä omalla, kallistamattomalla piirtoalustalla (#kMerkit3d).
+// Paikka lasketaan samalla projektiolla kuin pohjan kallistettu kartta (k.kall). Kyltin taulun kohdalle kirjataan napautusalue kartan tasolle.
+// Pohjan Kartta.piirra kutsuu tätä jokaisella piirrolla; k = kartta, X/Y = koordinaatit piirtoalueelle, vW/vH = piirtoalueen koko.
+function merkit3d(k, X, Y, vW, vH, z) {
+  const el = $('#kMerkit3d'); if (!el) return;
+  const K = k.kall, kyltit = (K && lisa.kyltit) || [];
+  if (!K || !kyltit.length) { el.hidden = true; el.dataset.kyltit = 0; return; }
+  const dpr = Math.min(window.devicePixelRatio || 1, 2); el.hidden = false; el.width = K.W * dpr; el.height = K.H * dpr;
+  const c = el.getContext('2d'); c.scale(dpr, dpr);
+  const a = k.ankkuri(), kr = k.kierto || 0, co = Math.cos(kr), si = Math.sin(kr), sth = Math.sin(K.th), cth = Math.cos(K.th), cw = k.cv.clientWidth / 2;
+  let lista = [];
+  for (const ky of kyltit) {
+    const qx = ky.x - vW / 2, qy = ky.y - vH / 2, px = a[0] + qx * co - qy * si, py = a[1] + qx * si + qy * co, d = a[1] - py, m = K.P / (K.P + d * sth);
+    if (!(m > .3 && m < 2.2)) continue;
+    const sx = K.bx + (px - cw) * m, sy = K.by - d * cth * m; if (sx < -30 || sx > K.W + 30 || sy < -10 || sy > K.H + 80) continue;
+    lista.push([sy, sx, m, ky]);
+  }
+  if (lista.length > 120) { lista.sort((p, q) => q[2] - p[2]); lista.length = 120; }      // tiheässä vain lähimmät
+  lista.sort((p, q) => p[0] - q[0]);                                                       // kaukaisimmat ensin, lähimmät päälle
+  for (const [sy, sx, m, ky] of lista) {
+    const s = rajaa(m, .5, 1.15), d = 34 * s / (cth * m); ky.n = [sx, sy - 34 * s];      // ky.n = kuvakkeen kohta ruudulla (testi)
+    lisa.osumat.push({ x: ky.x - d * si, y: ky.y - d * co, r: 20, laji: ky.laji, d: ky.d });
+    c.globalAlpha = rajaa((m - .3) / .22, .25, 1); piirraKyltti3d(c, sx, sy, s, ky);
+  }
+  c.globalAlpha = 1; tyhjennaPaneelit(c, el); el.dataset.kyltit = lista.length;
+}
+// Pystykyltti: varjo maassa, puinen tolppa ja sen päässä kohteen kuvake; nimi kuvakkeen alla, kun kohde on lähellä.
+function piirraKyltti3d(c, x, y, s, ky) {
+  const h = 34 * s;
+  c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(x, y, 6 * s, 2.2 * s, 0, 0, 7); c.fill();
+  c.fillStyle = '#5b4632'; c.fillRect(x - 1.3 * s, y - h, 2.6 * s, h);
+  c.save(); c.translate(x, y - h); c.scale(s, s); ky.ikoni(c, ky.d); c.restore();
+  if (ky.nimi && s >= .9) { c.font = '600 ' + Math.round(11.5 * s) + 'px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(255,255,255,.92)'; c.strokeText(ky.nimi, x, y - h + 13 * s); c.fillStyle = ky.vari; c.fillText(ky.nimi, x, y - h + 13 * s); }
 }
 
 // ---------- merkinnät, alueet ja kirjaukset ----------
@@ -363,6 +490,7 @@ function saalisIkkuna(id) {
       else { const uusi = Object.assign({ id: uusiId(), lat: o.paikka && s ? +s[0].toFixed(6) : null, lon: o.paikka && s ? +s[1].toFixed(6) : null, jahti: tal.tila === 'matka' ? 'm' + tal.m.alku : null }, t); T.saaliit.push(uusi); T.viimeLaji = o.laji; ilmoita((sa ? 'Saalis' : 'Havainto') + ' kirjattu: ' + o.laji + (uusi.maara > 1 ? ' × ' + uusi.maara : '')); }
       await talletaT();
     }, x && (async () => { T.saaliit = T.saaliit.filter(q => q !== x); await talletaT(); }));
+  if (x && x.lat != null) navNappi({ lat: x.lat, lon: x.lon, nimi: x.laji + (sa ? ' (saalis)' : ' (havainto)') });
 }
 function piirtoAloita() {
   piirto = { p: [] }; naytetty = null; nakyma = 'kartta'; piirra(); ilmoita('Napauta alueen rajan kulmapisteet kartalle järjestyksessä.');
@@ -399,7 +527,10 @@ const A = {
     const m = T.merkit.find(x => x.id === id); if (!m) return;
     lomake('Merkintä', [{ k: 'laji', n: 'Laji', t: 'sel', o: Object.keys(MERKIT).map(k => MERKIT[k][0]) }, { k: 'nimi', n: 'Nimi' }, { k: 'huom', n: 'Muistiinpano', t: 'area' }], { laji: MERKIT[m.laji][0], nimi: m.nimi, huom: m.huom },
       async o => { m.laji = merkkiAvain(o.laji); m.nimi = o.nimi; m.huom = o.huom; await talletaT(); }, async () => { T.merkit = T.merkit.filter(x => x !== m); await talletaT(); });
+    navNappi({ lat: m.lat, lon: m.lon, nimi: m.nimi || MERKIT[m.laji][0] });
   },
+  nav() { navIkkuna(); },
+  navLopeta() { T.nav = null; talletaT(); piirra(); ilmoita('Navigointi lopetettu.'); },
   saalis(id) { saalisIkkuna(id); },
   alueUusi() { piirtoAloita(); },
   piirtoKumoa() { if (piirto && piirto.p.length) { piirto.p.pop(); if (kLive) kLive.piirra(); paivitaLive(); } },
@@ -425,18 +556,26 @@ const A = {
   jalkiPois() { naytetty = null; piirra(); },
   kartat() {
     const d = $('#dlg'), K = kartta();
-    d.innerHTML = '<form method="dialog"><h3>Kartta</h3><label>Karttapohja<select id="kPohja">' + Object.values(KARTAT).map(k => '<option value="' + k.id + '"' + (k === K ? ' selected' : '') + (k.avain && !T.as.mmlAvain ? ' disabled' : '') + '>' + k.nimi + (k.avain && !T.as.mmlAvain ? ' – vaatii avaimen' : '') + '</option>').join('') + '</select></label>' +
-      [['merkitKartalla', 'Karttamerkinnät'], ['saaliitKartalla', 'Saaliit ja havainnot'], ['tuuli', 'Tuulen suunta ja nopeus']].map(k => '<label class="cb"><input type="checkbox" data-taso="' + k[0] + '"' + (T.as[k[0]] ? ' checked' : '') + '>' + k[1] + '</label>').join('') +
-      '<div class="pieni">Tuulinuoli osoittaa suuntaan, johon tuuli puhaltaa. Tuuli on säämallin ennuste (Open-Meteo) eikä ota huomioon maaston paikallisia pyörteitä.' + (T.as.mmlAvain ? '' : ' Maanmittauslaitoksen kartat saat käyttöön asettamalla oman avaimen Lisää-sivulla.') + '</div>' +
+    d.innerHTML = '<form method="dialog"><h3>Kartta</h3><label>Karttapohja<select id="kPohja">' + Object.values(KARTAT).map(k => '<option value="' + k.id + '"' + (k === K ? ' selected' : '') + (k.vaatiiAvaimen && !T.as.mmlAvain ? ' disabled' : '') + '>' + k.nimi + (k.vaatiiAvaimen && !T.as.mmlAvain ? ' – vaatii avaimen' : '') + '</option>').join('') + '</select></label>' +
+      [['merkitKartalla', 'Karttamerkinnät'], ['saaliitKartalla', 'Saaliit ja havainnot'], ['tuuli', 'Tuulen suunta ja nopeus'], ['tutka', 'Sadetutka (Ilmatieteen laitos)']].map(k => '<label class="cb"><input type="checkbox" data-taso="' + k[0] + '"' + (T.as[k[0]] ? ' checked' : '') + '>' + k[1] + '</label>').join('') +
+      '<div class="pieni">Tuulinuoli osoittaa suuntaan, johon tuuli puhaltaa. Tuuli on säämallin ennuste (Open-Meteo) eikä ota huomioon maaston paikallisia pyörteitä. Sadetutka näyttää viimeisimmän tutkakuvan (päivittyy 5 minuutin välein, vaatii verkon); kartalle tuleva nappi näyttää viimeisen tunnin liikkuvana.' + (T.as.mmlAvain ? '' : ' Maanmittauslaitoksen kartat saat käyttöön asettamalla oman avaimen Lisää-sivulla.') + '</div>' +
       '<button type="button" class="nappi" id="kAlue">Lataa näkyvä alue talteen</button>' +
       '<div class="napit"><button type="button" class="nappi paa" id="kSulje">Sulje</button></div></form>';
     d.querySelector('#kPohja').onchange = async ev => { T.as.kartta = ev.target.value; await talletaT(); piirra(); };
-    d.querySelectorAll('[data-taso]').forEach(el => el.onchange = async () => { T.as[el.dataset.taso] = el.checked; await talletaT(); if (kLive) kLive.piirra(); lisatPaivita(); });
+    d.querySelectorAll('[data-taso]').forEach(el => el.onchange = async () => { T.as[el.dataset.taso] = el.checked; await talletaT(); if (el.dataset.taso === 'tutka' && !el.checked && tutka.anim) tutkaSeis(); if (kLive) kLive.piirra(); lisatPaivita(); });
     d.querySelector('#kAlue').onclick = () => { d.close(); lataaAlueIkkuna(); };
     d.querySelector('#kSulje').onclick = () => d.close();
     d.showModal();
   },
   tuuliAika() { lisa.tunti = (lisa.tunti + 1) % TUNNIT.length; if (kLive) kLive.piirra(); },
+  tutkaAnim() { if (tutka.anim) tutkaSeis(); else tutkaKaynnista(); },
+  async kompassi() {
+    // kolme tilaa vuorotellen: pohjoinen ylhäällä -> kulkusuunta ylhäällä -> kulkusuunta ylhäällä ja kartta kallistettuna (3D)
+    if (!T.as.keulaYlos) { T.as.keulaYlos = true; T.as.kartta3d = false; } else if (!T.as.kartta3d) T.as.kartta3d = true; else { T.as.keulaYlos = false; T.as.kartta3d = false; }
+    await talletaT();
+    if (T.as.keulaYlos) { if (gps.viime || T.sij) lv.seuraa = true; ilmoita(T.as.kartta3d ? '3D-näkymä: kartta on kallistettu kulkusuuntaan.' : kulku == null ? 'Kartta kääntyy kulkusuuntaan, kun liikut.' : 'Kartta osoittaa kulkusuuntaan.'); } else ilmoita('Pohjoinen ylhäällä.');
+    karttaUudelleen(); seuraaMerkki();
+  },
   mmlAvain() {
     lomake('Maanmittauslaitoksen API-avain', [{ k: 'avain', n: 'API-avain (tyhjä poistaa avaimen)' }], { avain: T.as.mmlAvain },
       async o => { T.as.mmlAvain = o.avain.replace(/\s/g, ''); if (T.as.mmlAvain && T.as.kartta === 'topo') T.as.kartta = 'mml'; for (const k of [...muisti.keys()]) if (/^(mml|orto)\//.test(k)) muisti.delete(k); await talletaT(); ilmoita(T.as.mmlAvain ? 'Avain tallennettu. Jos kartta ei näy, tarkista avain.' : 'Avain poistettu.'); });

@@ -145,6 +145,16 @@ function yksinkertaista(p, tol) {
   return p.filter((x, i) => pida[i]);
 }
 
+// ---------- sadetutka (Ilmatieteen laitoksen WMS) ----------
+// Uusimman tutkakuvan aika (ms) palvelun kuvauksesta: <Dimension name="time">alku/loppu/PT5M</Dimension>. Palauttaa null, jos aikaa ei löydy.
+function tutkaLoppu(xml) { const m = /<Dimension[^>]*name="time"[^>]*>\s*([^<\s]+)/.exec(xml || ''); if (!m) return null; const o = m[1].split(','), v = o[o.length - 1].split('/'), t = Date.parse(v.length > 1 ? v[1] : v[0]); return isNaN(t) ? null : t; }
+// Kuvasta piirretään vain piirtoalueella (W x H) näkyvä osa. Kuva kattaa piirtoalueen kohdat x0..x1, y0..y1 ja on kooltaan kw x kh.
+// Palauttaa drawImagen luvut [sx, sy, sw, sh, dx, dy, dw, dh] tai null, jos kuva ei osu näkyviin.
+function tutkaRajaus(x0, y0, x1, y1, kw, kh, W, H) {
+  const a0 = Math.max(x0, 0), a1 = Math.min(x1, W), b0 = Math.max(y0, 0), b1 = Math.min(y1, H); if (!(a1 > a0 && b1 > b0)) return null;
+  const kx = kw / (x1 - x0), ky = kh / (y1 - y0); return [(a0 - x0) * kx, (b0 - y0) * ky, (a1 - a0) * kx, (b1 - b0) * ky, a0, b0, a1 - a0, b1 - b0];
+}
+
 // ---------- metsästyksen laskenta ----------
 // Auringon nousu ja lasku sekä siviilihämärä (aurinko 6 astetta horisontin alla) annetun päivän aikana.
 // Likiarvokaava (ns. sunrise equation), tarkkuus noin pari minuuttia. t = jokin hetki halutulta paikalliselta päivältä (ms).

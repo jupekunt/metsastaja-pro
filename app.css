@@ -3,10 +3,12 @@
   --paa:#0f2a43;--korostus:#0b7a8f;--korostus-t:#fff;--ok:#1f8a4c;--pian:#b26a00;--myo:#c0392b;
   --ala:calc(62px + env(safe-area-inset-bottom));
 }
-@media (prefers-color-scheme:dark){:root{
+/* Sovellus on aina tumma laitteen vaaleasta tai tummasta tilasta riippumatta (käyttäjän valinta 2026-11-25): tummat arvot korvaavat yllä olevat vaaleat */
+:root{
   --tausta:#0b1620;--pinta:#14222e;--teksti:#e6edf2;--himmea:#93a4b1;--viiva:#243542;
   --paa:#0b1620;--korostus:#2bb3c9;--korostus-t:#04222a;--ok:#4cc27d;--pian:#f0a93a;--myo:#ff7566;
-}}
+  color-scheme:dark;
+}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{background:var(--tausta);color:var(--teksti);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
@@ -15,10 +17,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 #yla h1{margin:0;font-size:19px;font-weight:650;letter-spacing:.2px}
 #verkko{font-size:12px;opacity:.75}
 main{max-width:640px;margin:0 auto;padding:14px 14px calc(var(--ala) + 18px)}
-#valikko{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--pinta);border-top:1px solid var(--viiva);padding-bottom:env(safe-area-inset-bottom)}
-#valikko button{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;padding:8px 0 7px;color:var(--himmea);font-size:11.5px;cursor:pointer}
+/* Alapalkki on aina tumma (sama ilme laitteen vaalean ja tumman tilan kanssa, yläpalkin tapaan) */
+#valikko{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:#14222e;border-top:1px solid #243542;padding-bottom:env(safe-area-inset-bottom)}
+#valikko button{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;padding:8px 0 7px;color:#93a4b1;font-size:11.5px;cursor:pointer}
 #valikko svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-#valikko button.on{color:var(--korostus);font-weight:600}
+#valikko button.on{color:#2bb3c9;font-weight:600}
 #valikko i{position:absolute;top:4px;left:calc(50% + 6px);min-width:17px;height:17px;border-radius:9px;background:var(--myo);color:#fff;font:600 11px/17px system-ui;text-align:center;padding:0 4px}
 #valikko i:empty{display:none}
 
@@ -58,12 +61,16 @@ main{max-width:640px;margin:0 auto;padding:14px 14px calc(var(--ala) + 18px)}
 .otsrivi select{padding:7px 9px;border-radius:9px;border:1px solid var(--viiva);background:var(--pinta)}
 .tyhja{color:var(--himmea);text-align:center;padding:14px 6px}
 .kartta{width:100%;height:260px;display:block;border-radius:10px;background:#cfe0ea}
-@media (prefers-color-scheme:dark){.kartta{background:#1d3342}}
+.kartta{background:#1d3342}
 .kartta{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .kartta.paa{height:min(52vh,460px)}
 main.taysi{padding:0;max-width:none}
 .kokok{position:fixed;left:0;right:0;top:var(--ylak,47px);bottom:var(--ala);overflow:hidden;background:#cfe0ea}
 .kartta.taysi{width:100%;height:100%;border-radius:0}
+/* 3D-näkymä: kallistetun kartan yläpuolelle jää kapea taivas, ja kompassinapissa on 3D-merkki */
+.kokok.k3d{background:linear-gradient(#a9cbe2,#e4eef5 20%)}
+.knapit button.kolmed{position:relative}
+.knapit button.kolmed::after{content:"3D";position:absolute;right:-5px;bottom:-5px;font:700 10px/1 system-ui,sans-serif;background:#12222f;color:#fff;border-radius:7px;padding:2px 4px}
 .kmittari{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:2px;min-width:104px;padding:8px 12px 9px;border-radius:14px;background:rgba(255,255,255,.93);color:#12222f;box-shadow:0 1px 6px rgba(0,0,0,.3);pointer-events:none;font-variant-numeric:tabular-nums}
 .kmittari b{font-weight:700;line-height:1}
 .kmittari span{font-size:13px;color:#5d6f7d;margin-left:5px}
@@ -79,7 +86,11 @@ main.taysi{padding:0;max-width:none}
 #kNopeus.yli{color:#d0121c}
 .kkal{display:flex;align-items:center;border-top:1px solid #d9e1e7;padding-top:7px;margin-top:5px}
 .kkal[hidden]{display:none}
-.kkal i{width:26px;height:4px;border-radius:2px;background:#0b7a8f;margin-right:8px;transition:transform .2s}
+/* kallistus: vene takaapäin kuvattuna kallistuu, vedenpinta pysyy vaakasuorassa */
+.kvene{position:relative;width:40px;height:34px;margin-right:8px;flex:none;display:block}
+.kvene::after{content:"";position:absolute;left:-2px;right:-2px;top:25px;height:2px;border-radius:1px;background:#5aa9c4;opacity:.9}
+.kkal i{display:block;width:40px;height:34px;transform-origin:50% 76%;transition:transform .2s}
+.kkal i svg{display:block;width:40px;height:34px}
 .kkal b{font-size:22px}
 .kkal span{font-size:13px}
 .ktuuli{position:absolute;left:128px;right:64px;top:10px;display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:0;border-radius:14px;padding:7px 12px;background:rgba(255,255,255,.93);color:#12222f;box-shadow:0 1px 6px rgba(0,0,0,.3);cursor:pointer;text-align:left}
@@ -93,21 +104,18 @@ main.taysi{padding:0;max-width:none}
 .ktuuli span{font-size:12.5px;color:#42525f}
 a.nappi{text-decoration:none;color:inherit}
 .kytkin .pieni{font-weight:400}
-.kais{position:absolute;left:10px;bottom:68px;border:0;border-radius:16px;padding:6px 12px;background:rgba(255,255,255,.93);color:#4b1d8f;font-size:13px;font-weight:600;box-shadow:0 1px 6px rgba(0,0,0,.3);cursor:pointer}
-.kais[hidden]{display:none}
-.onreitti .kais{bottom:134px}
-.ktila{position:absolute;left:10px;bottom:26px;max-width:calc(100% - 20px);border:0;border-radius:20px;padding:8px 14px 8px 30px;background:rgba(255,255,255,.93);color:#12222f;font-size:14px;font-weight:600;box-shadow:0 1px 6px rgba(0,0,0,.3);cursor:pointer}
+.ktila{position:absolute;left:10px;bottom:calc(10px + var(--tk,16px));max-width:calc(100% - 20px);border:0;border-radius:20px;padding:8px 14px 8px 30px;background:rgba(255,255,255,.93);color:#12222f;font-size:14px;font-weight:600;box-shadow:0 1px 6px rgba(0,0,0,.3);cursor:pointer}
 .ktila::before{content:"";position:absolute;left:12px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:#8a98a3}
 .ktila.odota::before{background:#e39a1f}
 .ktila.rec::before{background:#e01b24;animation:syke 1.4s infinite}
-.kreitti{position:absolute;left:10px;right:10px;bottom:26px;display:flex;align-items:center;gap:6px;padding:8px 8px 8px 14px;border-radius:14px;background:rgba(255,255,255,.95);color:#12222f;box-shadow:0 1px 6px rgba(0,0,0,.3)}
+.kreitti{position:absolute;left:10px;right:10px;bottom:calc(10px + var(--tk,16px));display:flex;align-items:center;gap:6px;padding:8px 8px 8px 14px;border-radius:14px;background:rgba(255,255,255,.95);color:#12222f;box-shadow:0 1px 6px rgba(0,0,0,.3)}
 .kreitti .v{flex:1;min-width:0;cursor:pointer}
 .kreitti .v b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kreitti .v span{font-size:13px;color:#42525f}
 .kreitti button{width:40px;height:40px;flex:none;border-radius:50%;border:1px solid #d9e1e7;background:#fff;color:#12222f;font-size:17px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .kreitti svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .kreitti button.on{background:#0b7a8f;border-color:#0b7a8f;color:#fff}
-.onreitti .ktila{bottom:92px}
+.onreitti .ktila{bottom:calc(18px + var(--tk,16px) + var(--rk,58px))}
 .kreitti.sivussa{background:#fff1f0;box-shadow:0 0 0 2px #e01b24,0 1px 6px rgba(0,0,0,.3)}
 .kreitti.sivussa .v b{color:#c0121c}
 /* ilmoitus ei saa peittää reittipalkkia eikä tallennuksen tilaa */
@@ -118,8 +126,8 @@ body:has(.kreitti) #ilmoitus{bottom:calc(var(--ala) + 140px)}.knapit svg{stroke-
 .plista:empty{display:none}
 dialog h4{margin:6px 0 0;font-size:14px;color:var(--himmea);text-transform:uppercase;letter-spacing:.5px}
 dialog form{max-height:calc(100vh - 40px);overflow:auto}
-.ktekija{position:absolute;right:6px;bottom:4px;font-size:10.5px;color:#12222f;background:rgba(255,255,255,.75);padding:1px 6px;border-radius:6px;pointer-events:none}
-@media (prefers-color-scheme:dark){.kokok{background:#1d3342}}
+.ktekija{position:absolute;right:6px;bottom:4px;max-width:calc(100% - 12px);white-space:nowrap;overflow:hidden;text-align:right;font-size:10.5px;color:#12222f;background:rgba(255,255,255,.75);padding:1px 6px;border-radius:6px;pointer-events:none}
+.kokok{background:#1d3342}
 dialog form>.nappi{width:100%}
 .karttak{position:relative}
 .knapit{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:7px}
@@ -148,9 +156,41 @@ dialog input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--
 #ilmoitus{position:fixed;left:50%;bottom:calc(var(--ala) + 12px);transform:translateX(-50%);z-index:20;background:#12222f;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:calc(100vw - 30px);opacity:0;pointer-events:none;transition:opacity .25s}
 #ilmoitus.on{opacity:.96}
 
+.kreitti button:disabled{opacity:.4;cursor:default}
+
+/* kaikki valintaruudut pitävät kokonsa, vaikka viereinen teksti rivittyisi */
+input[type=checkbox],input[type=radio]{flex:none;min-width:22px;min-height:22px}
+
+/* sadetutkan nappi kartan vasemmassa alareunassa tilamerkin yläpuolella */
+.ktutka{position:absolute;left:10px;bottom:calc(16px + var(--tk,16px) + var(--sk,36px));display:flex;align-items:baseline;gap:7px;border:0;border-radius:16px;padding:7px 13px;background:rgba(255,255,255,.93);color:#12222f;font-size:13.5px;box-shadow:0 1px 6px rgba(0,0,0,.3);cursor:pointer;font-variant-numeric:tabular-nums}
+.ktutka[hidden]{display:none}
+.ktutka b{font-weight:700;color:#0b5c8f}
+.ktutka span{color:#42525f}
+.ktutka.on{background:#0b5c8f}.ktutka.on b,.ktutka.on span{color:#fff}
+.onreitti .ktutka{bottom:calc(24px + var(--tk,16px) + var(--rk,58px) + var(--sk,36px))}
+/* 3D-näkymässä tilamerkki rivittyy vasempaan puoliskoon, ettei se peitä ruudun keskellä olevaa venettä */
+.kokok.k3d .ktila{max-width:calc(50% - 42px)}
+/* 3D-näkymän vene: kolmiulotteisen näköinen kuva kallistetun kartan päällä, paikka ja koko asetetaan koodista */
+.kmerkit3d{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.kmerkit3d[hidden]{display:none}
+/* Kartan päällä olevat mittarit, palkit ja napit aina 3D-merkkien, veneen ja sateen yläpuolelle; 3D-tilassa mittari ja tuulipalkki läpinäkymättömiksi, etteivät merkit kuulla läpi */
+.kokok{isolation:isolate}
+.kokok>*{z-index:5}
+.kokok>canvas{z-index:auto}
+/* Kallistetun kartan alaosa (veneen takana oleva kaistale) tulee kolmiulotteisessa tilassa katsojaa kohti. Safari piirtää sen silloin samassa syvyydessä
+   olevien palkkien, veneen ja merkkien eteen. Siksi kaikki kartan päällä oleva nostetaan syvyyssuunnassa kartan eteen: ilman perspektiiviä nosto ei muuta kuvaa. */
+.kokok.k3d>*{translate:0 0 400px}
+.kokok.k3d>.kmerkit3d{translate:0 0 300px}
+.kokok.k3d>#lKartta{translate:none}
+.kokok.k3d .kmittari,.kokok.k3d .ktuuli,.kokok.k3d .ktila,.kokok.k3d .ktutka:not(.on),.kokok.k3d .kreitti:not(.sivussa){background:#fff}      /* ei tutkan animaatiotilaa (sininen) eikä reittipalkin sivussa-varoitusta (punertava): niillä on oma taustansa */
+
 /* ---------- Metsästäjä Pro: metsän värit ja omat osat ---------- */
 :root{--paa:#1d3b2a;--korostus:#2f7d4f;--korostus-t:#fff}
-@media (prefers-color-scheme:dark){:root{--paa:#0e1a13;--tausta:#0d1711;--pinta:#16241b;--viiva:#27392d;--korostus:#57c98a;--korostus-t:#06210f}}
+/* aina tumma kuten Kippari Pro: metsän tummat sävyt */
+:root{--paa:#0e1a13;--tausta:#0d1711;--pinta:#16241b;--viiva:#27392d;--korostus:#57c98a;--korostus-t:#06210f}
+#valikko{background:#16241b;border-top-color:#27392d}
+#valikko button{color:#9fb3a5}
+#valikko button.on{color:#57c98a}
 .knapit button.on,.kreitti button.on{background:var(--korostus);border-color:var(--korostus);color:#fff}
 .krajat{border-top:1px solid #d9e1e7;padding-top:6px;margin-top:5px;font-size:13px;font-weight:650;color:#c0121c;max-width:130px;line-height:1.2}
 .krajat[hidden]{display:none}
@@ -164,6 +204,8 @@ dialog input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--
 .palkki{display:grid;grid-template-columns:minmax(90px,34%) 1fr auto;align-items:center;gap:8px;font-size:14px}
 .palkki i{display:block;height:10px;border-radius:5px;background:var(--korostus);min-width:2px}
 .palkki span{font-variant-numeric:tabular-nums;color:var(--himmea);white-space:nowrap}
-
-/* kaikki valintaruudut pitävät kokonsa, vaikka viereinen teksti rivittyisi */
-input[type=checkbox],input[type=radio]{flex:none;min-width:22px;min-height:22px}
+/* navigointi kohteeseen: palkin nuoli osoittaa kohteen suuntaan kartalla */
+.knav .navnuoli{flex:none;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#e8590c;transition:transform .4s}
+.knav .navnuoli svg{width:22px;height:22px;fill:#fff;stroke:none}
+.knav.perilla .navnuoli{background:#1f8a4c}
+.knav.perilla b{color:#1f8a4c}
