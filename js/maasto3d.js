@@ -74,7 +74,7 @@ function korkeuspala(z, x, y, sitkea) {
 // (kaupungeissa yleensä annettu; muuten aineiston oletus 5 m). Maaseudulla OpenStreetMapissa on rakennuksia vähän (tarkistettu 2026-11-30).
 // Palan osoitteessa on aineiston versio, joten se luetaan palvelun kuvauksesta (TileJSON) kerran käynnistystä kohden. Palat tallentuvat laitteelle avaimella 'rak/z/x/y'.
 const RAK_KUVAUS = 'https://tiles.openfreemap.org/planet';
-const RAK_LAHDE = 'Rakennukset © OpenStreetMapin tekijät (OpenFreeMap)';
+const VEKTORI_LAHDE = ' © OpenStreetMapin tekijät (OpenFreeMap)';      // tiet ja rakennukset
 const rakennuksetPaalla = () => !!(T && T.as.rakennukset !== false);
 let rakOsoite = null;
 async function rakennuspala(z, x, y) {
@@ -88,6 +88,29 @@ async function rakennuspala(z, x, y) {
   return b.arrayBuffer();
 }
 
+// Tiet 3D-maastossa vektoriviivoina (OpenStreetMap, samat palat kuin rakennuksilla): karttakuvan tiet venyvät ja sumenevat kallistetussa
+// näkymässä, viivat pysyvät terävinä. Leveys kasvaa lähennettäessä; metsäautotiet ja polut katkoviivoina, tunnelit pois.
+const tiePaalla = () => !!(T && T.as.tiet3d !== false);
+const TIET = [      // luokat, väri, reunaväri, leveys tasolla 12 ja 17 (px)
+  { id: 'paa', luokat: ['motorway', 'trunk'], vari: '#f29e4c', reuna: '#9c5a1c', w: [3.5, 22] },
+  { id: 'seutu', luokat: ['primary', 'secondary'], vari: '#f7d26a', reuna: '#8f7420', w: [3, 18] },
+  { id: 'yhdys', luokat: ['tertiary'], vari: '#fff4c2', reuna: '#8a7a45', w: [2.4, 15] },
+  { id: 'pieni', luokat: ['minor', 'service', 'raceway', 'busway'], vari: '#ffffff', reuna: '#5f5a50', w: [1.8, 12] }
+];      // leveydet niin, että viiva peittää karttakuvan oman tien (tasolla 14 pieni tie noin 4 px)
+function tieTasot() {
+  const nak = { visibility: tiePaalla() ? 'visible' : 'none' }, ei = ['!=', ['get', 'brunnel'], 'tunnel'];
+  const lev = (w, k) => ['interpolate', ['exponential', 1.6], ['zoom'], 12, w[0] * k, 17, w[1] * k];
+  const tasot = [];
+  // metsäautotiet ja polut: ruskea katkoviiva vaalealla pohjalla
+  tasot.push({ id: 'tieMetsaPohja', type: 'line', source: 'rakennukset', 'source-layer': 'transportation', minzoom: 12, filter: ['all', ei, ['==', ['get', 'class'], 'track']], layout: Object.assign({ 'line-cap': 'round', 'line-join': 'round' }, nak), paint: { 'line-color': 'rgba(255,248,230,.9)', 'line-width': lev([2.6, 11], 1) } });
+  tasot.push({ id: 'tieMetsa', type: 'line', source: 'rakennukset', 'source-layer': 'transportation', minzoom: 12, filter: ['all', ei, ['==', ['get', 'class'], 'track']], layout: Object.assign({ 'line-join': 'round' }, nak), paint: { 'line-color': '#8a5a2b', 'line-width': lev([1.6, 5.5], 1), 'line-dasharray': [3, 1.5] } });
+  tasot.push({ id: 'tiePolku', type: 'line', source: 'rakennukset', 'source-layer': 'transportation', minzoom: 14, filter: ['all', ei, ['==', ['get', 'class'], 'path']], layout: nak, paint: { 'line-color': '#7a4b2a', 'line-width': lev([1, 3], 1), 'line-dasharray': [1.5, 1.5] } });
+  // tiet: ensin kaikkien reunat, sitten täytöt pienimmästä suurimpaan, jotta isompi tie jää risteyksessä päälle
+  for (const t of TIET) tasot.push({ id: 'tieReuna_' + t.id, type: 'line', source: 'rakennukset', 'source-layer': 'transportation', filter: ['all', ei, ['in', ['get', 'class'], ['literal', t.luokat]]], layout: Object.assign({ 'line-cap': 'round', 'line-join': 'round' }, nak), paint: { 'line-color': t.reuna, 'line-width': lev(t.w, 1.35) } });
+  for (const t of [...TIET].reverse()) tasot.push({ id: 'tie_' + t.id, type: 'line', source: 'rakennukset', 'source-layer': 'transportation', filter: ['all', ei, ['in', ['get', 'class'], ['literal', t.luokat]]], layout: Object.assign({ 'line-cap': 'round', 'line-join': 'round' }, nak), paint: { 'line-color': t.vari, 'line-width': lev(t.w, 1) } });
+  return tasot;
+}
+
 // ---------- näkymä ----------
 function m3dTyyli() {
   const K = kartta();
@@ -98,12 +121,13 @@ function m3dTyyli() {
       dem: { type: 'raster-dem', tiles: ['mkor://{z}/{x}/{y}'], tileSize: 256, minzoom: 11, maxzoom: 14, encoding: 'terrarium' },
       varjo: { type: 'raster-dem', tiles: ['mkor://{z}/{x}/{y}'], tileSize: 256, minzoom: 11, maxzoom: 14, encoding: 'terrarium' },
       viivat: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
-      rakennukset: { type: 'vector', tiles: ['mrak://{z}/{x}/{y}'], minzoom: 13, maxzoom: 14 }
+      rakennukset: { type: 'vector', tiles: ['mrak://{z}/{x}/{y}'], minzoom: 11, maxzoom: 14 }      // OpenMapTiles: rakennukset (taso 13→) ja tiet (pienet tiet 13→)
     },
     layers: [
       { id: 'tausta', type: 'background', paint: { 'background-color': '#dfe6dc' } },
       { id: 'pohja', type: 'raster', source: 'pohja' },
       { id: 'varjo', type: 'hillshade', source: 'varjo', paint: { 'hillshade-exaggeration': .3, 'hillshade-shadow-color': '#26331f' } },
+      ...tieTasot(),
       { id: 'alueTayte', type: 'fill', source: 'viivat', filter: ['==', ['get', 'laji'], 'alue'], paint: { 'fill-color': '#b3128f', 'fill-opacity': .07 } },
       { id: 'alueReuna', type: 'line', source: 'viivat', filter: ['==', ['get', 'laji'], 'alue'], paint: { 'line-color': '#b3128f', 'line-width': 2.6, 'line-dasharray': [3, 2] } },
       { id: 'piirto', type: 'line', source: 'viivat', filter: ['==', ['get', 'laji'], 'piirto'], paint: { 'line-color': '#e8590c', 'line-width': 3 } },
@@ -128,7 +152,7 @@ function m3dPaivita() {
   kokok.classList.add('maasto');
   if (!M3D.el) { M3D.el = document.createElement('div'); M3D.el.className = 'kmaasto'; M3D.el.id = 'kMaasto'; }
   if (M3D.el.parentElement !== kokok) { kokok.insertBefore(M3D.el, kokok.firstChild); if (M3D.kartta) M3D.kartta.resize(); }      // näkymä piirrettiin uudelleen: sama kartta siirretään uuteen kehykseen
-  const te = $('#kTekija'); if (te) { const t = kartta().tekija + ' · ' + KOR_LAHDE + (rakennuksetPaalla() ? ' · ' + RAK_LAHDE : ''); if (te.textContent !== t) te.textContent = t; }
+  const te = $('#kTekija'); if (te) { const t = kartta().tekija + ' · ' + KOR_LAHDE + (rakennuksetPaalla() || tiePaalla() ? ' · ' + (tiePaalla() && rakennuksetPaalla() ? 'Tiet ja rakennukset' : tiePaalla() ? 'Tiet' : 'Rakennukset') + VEKTORI_LAHDE : ''); if (te.textContent !== t) te.textContent = t; }
   if (!M3D.kartta) { m3dAvaa(); return; }
   if (!M3D.valmis) return;
   m3dSeuraa(); m3dTasot();
@@ -163,6 +187,8 @@ function m3dSeuraa(heti) {
   if (+m.getTerrain()?.exaggeration !== (T.as.korostus || 2)) m.setTerrain({ source: 'dem', exaggeration: T.as.korostus || 2 });
   const nakyvyys = rakennuksetPaalla() ? 'visible' : 'none';
   if (m.getLayer('rakennukset') && m.getLayoutProperty('rakennukset', 'visibility') !== nakyvyys) m.setLayoutProperty('rakennukset', 'visibility', nakyvyys);
+  const tn = tiePaalla() ? 'visible' : 'none';
+  for (const t of tieTasot()) if (m.getLayer(t.id) && m.getLayoutProperty(t.id, 'visibility') !== tn) m.setLayoutProperty(t.id, 'visibility', tn);
   if (b) {
     if (!M3D.oma) { const el = document.createElement('div'); el.className = 'm3doma'; el.innerHTML = '<i></i><b></b>'; M3D.oma = new maplibregl.Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat([b.lon, b.lat]).addTo(m); }
     M3D.oma.setLngLat([b.lon, b.lat]); M3D.oma.setRotation(b.suunta || 0);

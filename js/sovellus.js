@@ -12,7 +12,7 @@ const merkkiAvain = nimi => Object.keys(MERKIT).find(k => MERKIT[k][0] === nimi)
 const LAJIT = ['Hirvi', 'Valkohäntäpeura', 'Metsäkauris', 'Kuusipeura', 'Villisika', 'Karhu', 'Metsäjänis', 'Rusakko', 'Kettu', 'Supikoira', 'Mäyrä', 'Näätä', 'Minkki', 'Majava',
   'Metso', 'Teeri', 'Pyy', 'Riekko', 'Fasaani', 'Sepelkyyhky', 'Sinisorsa', 'Tavi', 'Telkkä', 'Metsähanhi', 'Merihanhi', 'Kanadanhanhi', 'Varis', 'Muu'];
 function uusiTila() {
-  return { as: { kartta: 'topo', mmlAvain: '', seuranta: false, tuuli: false, tutka: false, keulaYlos: false, kartta3d: false, korostus: 2, rakennukset: true, rajavaroitus: true, merkitKartalla: true, saaliitKartalla: true },
+  return { as: { kartta: 'topo', mmlAvain: '', seuranta: false, tuuli: false, tutka: false, keulaYlos: false, kartta3d: false, korostus: 2, rakennukset: true, tiet3d: true, rajavaroitus: true, merkitKartalla: true, saaliitKartalla: true },
     merkit: [], alueet: [], saaliit: [], paikat: [], saajono: [], kopio: null, sij: null, nav: null };
 }
 
@@ -825,7 +825,8 @@ const A = {
       [['merkitKartalla', 'Karttamerkinnät'], ['saaliitKartalla', 'Saaliit ja havainnot'], ['tuuli', 'Tuulen suunta ja nopeus'], ['tutka', 'Sadetutka (Ilmatieteen laitos)']].map(k => '<label class="cb"><input type="checkbox" data-taso="' + k[0] + '"' + (T.as[k[0]] ? ' checked' : '') + '>' + k[1] + '</label>').join('') +
       '<div class="pieni">Tuulinuoli osoittaa suuntaan, johon tuuli puhaltaa. Tuuli on säämallin ennuste (Open-Meteo) eikä ota huomioon maaston paikallisia pyörteitä. Sadetutka näyttää viimeisimmän tutkakuvan (päivittyy 5 minuutin välein, vaatii verkon); kartalle tuleva nappi näyttää viimeisen tunnin liikkuvana.' + (T.as.mmlAvain ? '' : ' Maanmittauslaitoksen kartat saat käyttöön asettamalla oman avaimen Lisää-sivulla.') + '</div>' +
       (T.as.mmlAvain ? '<label>3D-maaston korostus<select id="kKorostus">' + [1, 1.5, 2, 3].map(v => '<option value="' + v + '"' + (v === (T.as.korostus || 2) ? ' selected' : '') + '>' + String(v).replace('.', ',') + '×' + (v === 1 ? ' (todellinen)' : '') + '</option>').join('') + '</select></label><div class="pieni">Suomen maasto on loivaa: korostus tekee mäistä ja rinteistä selvempiä.</div>' +
-        '<label class="cb"><input type="checkbox" data-taso="rakennukset"' + (T.as.rakennukset !== false ? ' checked' : '') + '>Rakennukset 3D-maastossa</label><div class="pieni">Rakennukset tulevat OpenStreetMapista: kaupungeissa kattavasti korkeuksineen, maaseudulla usein puutteellisesti. Rakennus, jonka korkeutta ei tiedetä, näytetään 5 metrin korkuisena.</div>' : '') +
+        '<label class="cb"><input type="checkbox" data-taso="tiet3d"' + (T.as.tiet3d !== false ? ' checked' : '') + '>Tiet viivoina 3D-maastossa</label>' +
+        '<label class="cb"><input type="checkbox" data-taso="rakennukset"' + (T.as.rakennukset !== false ? ' checked' : '') + '>Rakennukset 3D-maastossa</label><div class="pieni">Tiet piirretään 3D-maastoon terävinä viivoina (metsäautotiet ja polut katkoviivoina). Tiet ja rakennukset tulevat OpenStreetMapista. Rakennukset: kaupungeissa kattavasti korkeuksineen, maaseudulla usein puutteellisesti. Rakennus, jonka korkeutta ei tiedetä, näytetään 5 metrin korkuisena.</div>' : '') +
       '<button type="button" class="nappi" id="kAlue">Lataa näkyvä alue talteen</button>' +
       '<div class="napit"><button type="button" class="nappi paa" id="kSulje">Sulje</button></div></form>';
     d.querySelector('#kPohja').onchange = async ev => { T.as.kartta = ev.target.value; await talletaT(); piirra(); };
