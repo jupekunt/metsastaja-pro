@@ -12,7 +12,7 @@ const merkkiAvain = nimi => Object.keys(MERKIT).find(k => MERKIT[k][0] === nimi)
 const LAJIT = ['Hirvi', 'Valkohäntäpeura', 'Metsäkauris', 'Kuusipeura', 'Villisika', 'Karhu', 'Metsäjänis', 'Rusakko', 'Kettu', 'Supikoira', 'Mäyrä', 'Näätä', 'Minkki', 'Majava',
   'Metso', 'Teeri', 'Pyy', 'Riekko', 'Fasaani', 'Sepelkyyhky', 'Sinisorsa', 'Tavi', 'Telkkä', 'Metsähanhi', 'Merihanhi', 'Kanadanhanhi', 'Varis', 'Muu'];
 function uusiTila() {
-  return { as: { kartta: 'topo', mmlAvain: '', seuranta: false, tuuli: false, tutka: false, keulaYlos: false, kartta3d: false, korostus: 2, rajavaroitus: true, merkitKartalla: true, saaliitKartalla: true },
+  return { as: { kartta: 'topo', mmlAvain: '', seuranta: false, tuuli: false, tutka: false, keulaYlos: false, kartta3d: false, korostus: 2, rakennukset: true, rajavaroitus: true, merkitKartalla: true, saaliitKartalla: true },
     merkit: [], alueet: [], saaliit: [], paikat: [], saajono: [], kopio: null, sij: null, nav: null };
 }
 
@@ -78,11 +78,12 @@ function vuosiValinta() {
   matkat.forEach(m => v.add(String(new Date(m.alku).getFullYear()))); T.saaliit.forEach(x => v.add(String(new Date(x.aika).getFullYear())));
   return '<select data-c="vuosi">' + [...v].sort().reverse().map(y => '<option' + (y === vuosi ? ' selected' : '') + '>' + y + '</option>').join('') + '<option value="kaikki"' + (vuosi === 'kaikki' ? ' selected' : '') + '>Kaikki</option></select>';
 }
+const AUTO = '<svg viewBox="0 0 24 24"><path d="M3.5 16.5v-4l2.2-5.2c.3-.7.9-1.1 1.6-1.1h9.4c.7 0 1.3.4 1.6 1.1l2.2 5.2v4zM3.5 12.5h17M5.5 16.5v2.2M18.5 16.5v2.2"/><circle cx="7.3" cy="14.4" r=".6"/><circle cx="16.7" cy="14.4" r=".6"/></svg>';
 const PIN = '<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>';
 // Päänäkymä: koko ruudun maastokartta. Päällä nopeus ja kulkusuunta, kartan napit ja jahdin tila.
 function nKartta() {
   const palkki = piirto ? '<div class="kreitti" id="kPiirto"><div class="v"><b>Piirrä alueen raja</b><span id="pTeksti"></span></div><button data-a="piirtoKumoa" aria-label="Poista viimeisin piste" title="Poista viimeisin piste">↶</button><button data-a="piirtoValmis" class="on" aria-label="Valmis" title="Valmis">✓</button><button data-a="piirtoPeru" aria-label="Peruuta" title="Peruuta">✕</button></div>'
-    : T.nav ? '<div class="kreitti knav" id="kNav"><i class="navnuoli" id="nNuoli"><svg viewBox="0 0 24 24"><path d="M12 2.5l6.5 17.5-6.5-3.8-6.5 3.8z"/></svg></i><div class="v"><b id="nNimi">' + e(T.nav.nimi) + '</b><span id="nTieto"></span></div><button data-a="navLopeta" aria-label="Lopeta navigointi" title="Lopeta navigointi">✕</button></div>'
+    : T.nav ? '<div class="kreitti knav" id="kNav"><i class="navnuoli" id="nNuoli"><svg viewBox="0 0 24 24"><path d="M12 2.5l6.5 17.5-6.5-3.8-6.5 3.8z"/></svg></i><div class="v"><b id="nNimi">' + e(T.nav.nimi) + '</b><span id="nTieto"></span></div>' + (T.nav.ajo ? '<button data-a="ajoUlkoinen" id="nUlkoinen" aria-label="Avaa reitti Google Mapsissa" title="Avaa reitti Google Mapsissa"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>' : '') + '<button data-a="navLopeta" aria-label="Lopeta navigointi" title="Lopeta navigointi">✕</button></div>'
     : naytetty ? '<div class="kreitti" id="kJalki"><div class="v"><b>' + e(naytetty.nimi) + '</b><span>Aiemman jahdin jälki · ' + km(naytetty.matka) + '</span></div><button data-a="jalkiPois" aria-label="Poista jälki kartalta" title="Poista jälki kartalta">✕</button></div>' : '';
   return '<div class="kokok' + (palkki ? ' onreitti' : '') + '"><canvas class="kartta taysi" id="lKartta"></canvas><canvas class="kmerkit3d" id="kMerkit3d" hidden></canvas>' +
     '<div class="kyla"><div class="kmittari"><div class="knop"><b id="kNopeus">–</b><span>km/h</span></div><div class="ksuu"><b id="kSuunta">–</b><span id="kIlmans"></span></div><div class="krajat" id="kRaja" hidden></div></div><button class="ktuuli" id="kTuuli" data-a="tuuliAika" hidden title="Vaihda ennusteen ajankohtaa"><b></b><span></span></button></div>' +
@@ -91,6 +92,7 @@ function nKartta() {
     '<button data-a="zoom" data-id="1" aria-label="Lähennä">+</button><button data-a="zoom" data-id="-1" aria-label="Loitonna">−</button>' +
     '<button data-a="merkki" aria-label="Lisää merkintä" title="Lisää merkintä">' + PIN + '</button>' +
     '<button data-a="nav" id="kNavNappi" aria-label="Navigoi kohteeseen" title="Navigoi kohteeseen"><svg viewBox="0 0 24 24"><path d="M12 2.5l6.5 17.5-6.5-3.8-6.5 3.8z"/></svg></button>' +
+    '<button data-a="ajo" id="kAjoNappi" aria-label="Ajo-ohje autolla kohteeseen" title="Ajo-ohje autolla kohteeseen">' + AUTO + '</button>' +
     '<button data-a="kartat" aria-label="Karttapohja ja tasot" title="Karttapohja ja tasot"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg></button></div>' +
     '<button class="ktutka" id="kTutka" data-a="tutkaAnim" hidden title="Näytä viimeisen tunnin sadekuvat liikkuvana"><b></b><span></span></button>' +
     '<button class="ktila" id="kTila" data-a="jahtiSivu"></button>' + palkki + '<div class="ktekija"><span id="kTekija">' + kartta().tekija + '</span><span id="kTutkaL" hidden></span></div></div>';
@@ -304,10 +306,113 @@ function navSuhde(s) {
   return a <= 15 ? 'suoraan edessä' : a >= 150 ? 'takanasi' : (ero > 0 ? 'oikealla ' : 'vasemmalla ') + a + '°';
 }
 function navAloita(k) {
-  T.nav = { lat: +k.lat.toFixed(6), lon: +k.lon.toFixed(6), nimi: k.nimi || 'Kohde', perilla: false }; talletaT();
+  T.nav = { lat: +k.lat.toFixed(6), lon: +k.lon.toFixed(6), nimi: k.nimi || 'Kohde', perilla: false }; if (k.ajo) T.nav.ajo = {};
+  ajoTila.kum = null; ajoTila.sivuun = 0; ajoTila.yritys = 0; talletaT();
   if (watchId == null) seurantaPaalle(true);
   const p = navPaikka(); nakyma = 'kartta'; if (p) lv.seuraa = true; piirra();
-  ilmoita('Navigointi: ' + T.nav.nimi + (p ? ' · ' + km(etaisyys(p[0], p[1], T.nav.lat, T.nav.lon)) : ' · odotetaan sijaintia'));
+  ilmoita((k.ajo ? 'Ajoreitti: ' : 'Navigointi: ') + T.nav.nimi + (p ? ' · ' + km(etaisyys(p[0], p[1], T.nav.lat, T.nav.lon)) + (k.ajo ? ' linnuntietä' : '') : ' · odotetaan sijaintia'));
+  if (k.ajo && p) ajoLaske(p);
+}
+
+// ---------- ajoreitti autolla omassa kartassa ----------
+// Reitti lasketaan OSRM:n julkisella palvelimella (OpenStreetMapin tiet, ei avainta, kokeilukäyttöön tarkoitettu). T.nav.ajo = {p: [[lat, lon]…], ask: [{i, teksti}], matka, kesto}
+// tallentuu laitteelle, joten kerran laskettu reitti näkyy ilman verkkoakin. Kun tie loppuu, opastus jatkuu suorana suuntana kohteeseen (kävely).
+const AJO_PALVELU = 'https://router.project-osrm.org/route/v1/driving/';
+const AJO_SIVUUN = 50;            // m reitistä: sen yli kahdesti peräkkäin → uusi reitti
+const AJO_TIEN_PAA = 30;          // m reitin loppuun: siitä eteenpäin kävellen
+const ajoTila = { haku: false, yritys: 0, sivuun: 0, kum: null, kumP: null, virhe: '' };
+const AJO_SUUNTA = { left: 'vasemmalle', right: 'oikealle', 'slight left': 'loivasti vasemmalle', 'slight right': 'loivasti oikealle', 'sharp left': 'jyrkästi vasemmalle', 'sharp right': 'jyrkästi oikealle', straight: 'suoraan' };
+// OSRM:n ajo-ohje suomeksi; null = ei näytetä (lähtö, perillä – jäljellä oleva matka kertoo sen –, tien nimen vaihtuminen, suoraan jatkaminen)
+function ajoOhje(st) {
+  const m = st.maneuver || {}, t = m.type, mod = m.modifier, s = AJO_SUUNTA[mod] || '', tie = st.name ? ': ' + st.name : '';
+  if (t === 'depart' || t === 'arrive' || t === 'exit roundabout' || t === 'exit rotary' || t === 'new name' || t === 'notification' || ((t === 'continue' || t === 'turn') && mod === 'straight')) return null;
+  if (mod === 'uturn') return 'Tee U-käännös' + tie;
+  if (t === 'roundabout' || t === 'rotary' || t === 'roundabout turn') return 'Liikenneympyrässä ' + (m.exit ? m.exit + '. liittymästä ulos' : 'ulos') + tie;
+  if (t === 'fork') return 'Pidä ' + (/left/.test(mod) ? 'vasemmalla' : 'oikealla') + tie;
+  if (t === 'merge') return 'Liity tielle' + tie;
+  if (t === 'end of road') return 'Tien päässä ' + s + tie;
+  if (t === 'off ramp') return 'Liittymästä ' + s + tie;
+  if (t === 'on ramp') return 'Rampille ' + s + tie;
+  if (t === 'continue') return 'Jatka ' + s + tie;
+  return 'Käänny ' + s + tie;
+}
+// Hakee reitin paikasta p kohteeseen. Liikkeellä annetaan kulkusuunta, ettei reitti ala U-käännöksellä.
+async function ajoLaske(p) {
+  const k = T.nav; if (!k || !k.ajo || ajoTila.haku) return;
+  if (!navigator.onLine) { ajoTila.virhe = 'Ei verkkoyhteyttä – reittiä ei voi laskea.'; return; }
+  ajoTila.haku = true; ajoTila.yritys = Date.now(); ajoTila.virhe = '';
+  const suunta = kulku != null && sogNyt() > 2 ? '&bearings=' + Math.round(kulku) + ',60;' : '';
+  const ohj = new AbortController(), ajastin = setTimeout(() => ohj.abort(), 15000);
+  try {
+    const r = await fetch(AJO_PALVELU + p[1].toFixed(6) + ',' + p[0].toFixed(6) + ';' + k.lon + ',' + k.lat + '?overview=full&geometries=geojson&steps=true' + suunta, { signal: ohj.signal });
+    const j = await r.json();
+    if (!r.ok || j.code !== 'Ok' || !j.routes || !j.routes.length) throw new Error(j.message || j.code || 'HTTP ' + r.status);
+    if (T.nav !== k) return;      // navigointi vaihtui haun aikana
+    const ro = j.routes[0], pts = ro.geometry.coordinates.map(c => [+c[1].toFixed(6), +c[0].toFixed(6)]), ask = [];
+    let i = 0;
+    for (const st of ro.legs[0].steps) {
+      const ml = st.maneuver.location; let paras = i, pd = Infinity;
+      for (let j2 = i; j2 < pts.length; j2++) { const d = Math.abs(pts[j2][0] - ml[1]) + Math.abs(pts[j2][1] - ml[0]); if (d < pd) { pd = d; paras = j2; } if (d < 1e-6) break; }
+      i = paras; const teksti = ajoOhje(st); if (teksti) ask.push({ i, teksti });
+    }
+    k.ajo = { p: pts, ask, matka: ro.distance, kesto: ro.duration, aika: Date.now() };
+    ajoTila.kum = null; ajoTila.sivuun = 0; talletaT();
+    if (kLive) { kLive.piirra(); } paivitaLive();
+  } catch (x) {
+    ajoTila.virhe = 'Reittiä ei saatu (' + (x.name === 'AbortError' ? 'aikakatkaisu' : x.message) + ').';
+  } finally { clearTimeout(ajastin); ajoTila.haku = false; }
+}
+// Kertymämatkat reitin pisteisiin (lasketaan kerran reittiä kohden)
+function ajoKum(r) {
+  if (ajoTila.kumP === r.p && ajoTila.kum) return ajoTila.kum;
+  const kum = [0]; for (let i = 1; i < r.p.length; i++) kum.push(kum[i - 1] + etaisyys(r.p[i - 1][0], r.p[i - 1][1], r.p[i][0], r.p[i][1]));
+  ajoTila.kum = kum; ajoTila.kumP = r.p; return kum;
+}
+// Lähin kohta reitillä: {sivu: etäisyys reitistä m, s: matka reitin alusta m}. Tasoprojektio paikallisesti (riittää muutaman km:n janoille).
+function ajoKohta(r, la, lo) {
+  const kum = ajoKum(r), kx = 111320 * Math.cos(la * RAD), ky = 110540;
+  let paras = { sivu: Infinity, s: 0 };
+  for (let i = 1; i < r.p.length; i++) {
+    const ax = (r.p[i - 1][1] - lo) * kx, ay = (r.p[i - 1][0] - la) * ky, bx = (r.p[i][1] - lo) * kx, by = (r.p[i][0] - la) * ky;
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+    const d = Math.hypot(ax + t * dx, ay + t * dy);
+    if (d < paras.sivu) paras = { sivu: d, s: kum[i - 1] + t * (kum[i] - kum[i - 1]) };
+  }
+  return paras;
+}
+// Piste reitillä matkan s kohdalla (nuolen suunta ajetaan tätä kohti)
+function ajoPiste(r, s) {
+  const kum = ajoKum(r); let i = 1; while (i < kum.length - 1 && kum[i] < s) i++;
+  const t = kum[i] > kum[i - 1] ? Math.max(0, Math.min(1, (s - kum[i - 1]) / (kum[i] - kum[i - 1]))) : 0;
+  return [r.p[i - 1][0] + t * (r.p[i][0] - r.p[i - 1][0]), r.p[i - 1][1] + t * (r.p[i][1] - r.p[i - 1][1])];
+}
+// Palauttaa navigointipalkin tekstin ja nuolen suunnan ajoreitille, tai null kun opastus jatkuu suorana suuntana.
+function ajoPaivita(p) {
+  const k = T.nav, r = k.ajo, el = $('#kNav');
+  if (!r.p) {
+    if (!ajoTila.haku && Date.now() - ajoTila.yritys > 30000) ajoLaske(p);
+    return { teksti: ajoTila.haku ? 'Lasketaan ajoreittiä…' : (ajoTila.virhe || 'Odotetaan reittiä.') + ' Näytetään suora suunta.', suunta: null };
+  }
+  const kohta = ajoKohta(r, p[0], p[1]), kum = ajoKum(r), loppu = kum[kum.length - 1], jaljella = Math.max(0, loppu - kohta.s);
+  // reitiltä sivussa: kaksi peräkkäistä paikannusta yli rajan → uusi reitti (enintään 20 s välein)
+  const tarkka = p[2] && (!gps.viime || !(gps.viime.acc > AJO_SIVUUN));
+  ajoTila.sivuun = tarkka && kohta.sivu > AJO_SIVUUN ? ajoTila.sivuun + 1 : kohta.sivu > AJO_SIVUUN ? ajoTila.sivuun : 0;
+  el.classList.toggle('sivussa', ajoTila.sivuun > 0);
+  if (ajoTila.sivuun >= 2 && !ajoTila.haku && Date.now() - ajoTila.yritys > 20000) ajoLaske(p);
+  // tien pää saavutettu: loppu kävellen
+  if (jaljella < AJO_TIEN_PAA && kohta.sivu < AJO_SIVUUN) {
+    const d = etaisyys(p[0], p[1], k.lat, k.lon);
+    k.ajo = null; talletaT(); el.classList.remove('sivussa', 'ajo'); const u = $('#nUlkoinen'); if (u) u.remove(); if (kLive) kLive.piirra();
+    if (d > NAV_PERILLA) halyta('Tie päättyy. Kohteeseen ' + km(d) + ' maastossa – opastus jatkuu suorana suuntana.');
+    return null;
+  }
+  if (ajoTila.sivuun > 0) return { teksti: 'Reitiltä sivussa ' + km(kohta.sivu) + (ajoTila.haku ? ' · lasketaan uutta reittiä…' : ajoTila.virhe ? ' · ' + ajoTila.virhe : ''), suunta: suuntima(p[0], p[1], ...ajoPiste(r, kohta.s + 80)) };
+  const seur = r.ask.find(a => kum[a.i] > kohta.s + 5), aika = r.kesto * jaljella / Math.max(1, r.matka);
+  const kavely = etaisyys(r.p[r.p.length - 1][0], r.p[r.p.length - 1][1], k.lat, k.lon);
+  return {
+    teksti: (seur ? km(kum[seur.i] - kohta.s) + ': ' + seur.teksti + ' · ' : '') + km(jaljella) + ' · noin ' + kesto(aika) + (kavely > NAV_PERILLA ? ' · tien päästä ' + km(kavely) + ' kävellen' : ''),
+    suunta: suuntima(p[0], p[1], ...ajoPiste(r, kohta.s + 80))
+  };
 }
 // Päivittää navigointipalkin (nimi, suunta, etäisyys, tuloaika, nuoli) ja hälyttää perille tultaessa. Kutsutaan jokaisella paikannuksella (paivitaLive).
 function navPaivita() {
@@ -319,10 +424,13 @@ function navPaivita() {
   else if (k.perilla && d > 3 * NAV_PERILLA) { k.perilla = false; talletaT(); }
   el.classList.toggle('perilla', !!k.perilla); el.dataset.d = Math.round(d); el.dataset.s = Math.round(s);
   $('#nNimi').textContent = (k.perilla ? 'Perillä: ' : '') + k.nimi;
-  const suhde = navSuhde(s), min = Math.max(1, Math.round(d / NAV_NOPEUS / 60));
-  tieto.textContent = k.perilla ? 'Kohde on GPS:n tarkkuuden rajoissa (' + km(d) + ').' : km(d) + ' · ' + Math.round(s) + '° ' + ilmansuunta(s) + (suhde ? ' · ' + suhde : '') + ' · noin ' + kesto(min * 60) + ' kävellen' + (p[2] ? '' : ' (viimeisin sijainti)');
-  // nuoli osoittaa kohteen suuntaan kartalla sellaisena kuin kartta on ruudulla (käännetty kartta huomioituna)
   const kr = maastoAuki() ? -M3D.kartta.getBearing() : kLive && kLive.kierto ? kLive.kierto / RAD : 0;
+  const ajo = k.ajo && !k.perilla ? ajoPaivita(p) : null;
+  el.classList.toggle('ajo', !!(k.ajo && k.ajo.p)); if (!k.ajo) el.classList.remove('sivussa');
+  if (ajo) { tieto.textContent = ajo.teksti; nuoli.style.transform = 'rotate(' + Math.round((ajo.suunta != null ? ajo.suunta : s) + kr) + 'deg)'; return; }
+  const suhde = navSuhde(s), min = Math.max(1, Math.round(d / NAV_NOPEUS / 60));
+  tieto.textContent = k.perilla ?'Kohde on GPS:n tarkkuuden rajoissa (' + km(d) + ').' : km(d) + ' · ' + Math.round(s) + '° ' + ilmansuunta(s) + (suhde ? ' · ' + suhde : '') + ' · noin ' + kesto(min * 60) + ' kävellen' + (p[2] ? '' : ' (viimeisin sijainti)');
+  // nuoli osoittaa kohteen suuntaan kartalla sellaisena kuin kartta on ruudulla (käännetty kartta huomioituna)
   nuoli.style.transform = 'rotate(' + Math.round(s + kr) + 'deg)';
 }
 // Valintaikkuna: lähimmät merkinnät, jahdin alkupiste, kohta kartalta tai navigoinnin lopetus.
@@ -342,6 +450,34 @@ function navIkkuna() {
   if (T.nav) d.querySelector('#nLopeta').onclick = () => { d.close(); A.navLopeta(); };
   d.querySelector('#nKartta').onclick = () => { d.close(); nakyma = 'kartta'; piirra(); ilmoita('Napauta kohdetta kartalla.'); napautusCb = (la, lo) => { napautusCb = null; navAloita({ lat: la, lon: lo, nimi: 'Valittu kohta' }); }; };
   d.querySelector('#nPeru').onclick = () => d.close();
+  d.showModal();
+}
+// ---------- ajo-ohje autolla ----------
+// Tieverkon reititys tehdään puhelimen karttasovelluksessa (Google Maps -osoite avaa sovelluksen, jos se on asennettu, muuten selaimen).
+// Lähtöpaikaksi karttasovellus ottaa oman sijaintinsa.
+const ajoOsoite = k => 'https://www.google.com/maps/dir/?api=1&destination=' + k.lat.toFixed(6) + ',' + k.lon.toFixed(6) + '&travelmode=driving';
+function ajoAvaa(k) {
+  const w = window.open(ajoOsoite(k), '_blank', 'noopener');
+  if (!w) location.href = ajoOsoite(k);
+  ilmoita('Ajo-ohje: ' + k.nimi);
+}
+// Valintaikkuna: navigoinnin kohde, Auto-merkinnät ensin, sitten muut merkinnät lähimmästä alkaen, tai kohta kartalta.
+function ajoIkkuna() {
+  const d = $('#dlg'), p = navPaikka(), ma = p ? k => Object.assign(k, { d: etaisyys(p[0], p[1], k.lat, k.lon) }) : k => k;
+  const lista = T.merkit.map(m => ma({ lat: m.lat, lon: m.lon, nimi: m.nimi || (MERKIT[m.laji] || MERKIT.muu)[0], kuvaus: (MERKIT[m.laji] || MERKIT.muu)[0], laji: m.laji }))
+    .sort((a, b) => (b.laji === 'auto') - (a.laji === 'auto') || (a.d || 0) - (b.d || 0)).slice(0, 12);
+  if (T.nav) lista.unshift(ma({ lat: T.nav.lat, lon: T.nav.lon, nimi: T.nav.nimi, kuvaus: 'Nykyinen navigointikohde' }));
+  d.innerHTML = '<form method="dialog"><h3>Ajo-ohje autolla</h3>' +
+    (lista.length ? '<div class="plista">' + lista.map((k, i) => '<div class="rivi" data-ajo="' + i + '"><span class="lajimerkki" style="background:' + (k.laji ? (MERKIT[k.laji] || MERKIT.muu)[1] : '#e8590c') + '">' + (k.laji ? (MERKIT[k.laji] || MERKIT.muu)[2] : '⚑') + '</span><div class="v"><b>' + e(k.nimi) + '</b><span class="pieni">' + e(k.kuvaus) + (k.d != null ? ' · ' + km(k.d) + ' linnuntietä' : '') + '</span></div></div>').join('') + '</div>'
+      : '<div class="pieni">Ei merkintöjä. Lisää esimerkiksi auton tai kokoontumispaikan merkintä, tai valitse kohta kartalta.</div>') +
+    '<button type="button" class="nappi" id="aKartta">Valitse kohta kartalta</button>' +
+    '<label class="cb"><input type="checkbox" id="aUlkoinen">Avaa Google Mapsissa tämän kartan sijaan</label>' +
+    '<div class="pieni">Reitti lasketaan teitä pitkin omasta sijainnistasi (OpenStreetMapin tiet, OSRM-palvelu) ja piirretään tälle kartalle. Laskeminen tarvitsee verkkoyhteyden; laskettu reitti säilyy ilman verkkoakin. Tien päästä opastus jatkuu suorana suuntana kohteeseen. Puomit ja tien kunto eivät näy reitissä.</div>' +
+    '<div class="napit"><button type="button" class="nappi" id="aPeru">Sulje</button></div></form>';
+  const valitse = k => { d.close(); if (d.querySelector('#aUlkoinen').checked) ajoAvaa(k); else navAloita(Object.assign({}, k, { ajo: true })); };
+  d.querySelectorAll('[data-ajo]').forEach(r => r.onclick = () => valitse(lista[+r.dataset.ajo]));
+  d.querySelector('#aKartta').onclick = () => { const ulk = d.querySelector('#aUlkoinen').checked; d.close(); nakyma = 'kartta'; piirra(); ilmoita('Napauta kohdetta kartalla.'); napautusCb = (la, lo) => { napautusCb = null; const k = { lat: la, lon: lo, nimi: 'Valittu kohta' }; if (ulk) ajoAvaa(k); else navAloita(Object.assign(k, { ajo: true })); }; };
+  d.querySelector('#aPeru').onclick = () => d.close();
   d.showModal();
 }
 // Lisää lomakkeeseen (merkintä, saalis, havainto) napin "Navigoi tänne".
@@ -389,7 +525,10 @@ function piirraLisat(c, X, Y, W, H, z) {
   // Navigoinnin kohde: oranssi katkoviiva omasta sijainnista (pehmeästi liikkuva merkki, jos on) kohteeseen ja kohteen merkki
   if (T.nav) {
     const b = kLive && c.canvas === kLive.cv && kLive.vene, p = b ? [b.lat, b.lon] : navPaikka(), tx = X(T.nav.lon), ty = Y(T.nav.lat);
-    if (p) { for (const [w, vari, katko] of [[7, 'rgba(255,255,255,.9)', []], [3.5, '#e8590c', [12, 8]]]) { c.setLineDash(katko); c.lineWidth = w; c.strokeStyle = vari; c.beginPath(); c.moveTo(X(p[1]), Y(p[0])); c.lineTo(tx, ty); c.stroke(); } c.setLineDash([]); }
+    const r = T.nav.ajo && T.nav.ajo.p, katkoviiva = (a, b) => { for (const [w, vari, katko] of [[7, 'rgba(255,255,255,.9)', []], [3.5, '#e8590c', [12, 8]]]) { c.setLineDash(katko); c.lineWidth = w; c.strokeStyle = vari; c.beginPath(); c.moveTo(X(a[1]), Y(a[0])); c.lineTo(X(b[1]), Y(b[0])); c.stroke(); } c.setLineDash([]); };
+    // ajoreitti: sininen tieviiva ja tien päästä katkoviiva kohteeseen; muuten suora katkoviiva omasta sijainnista
+    if (r) { viiva(r); c.lineWidth = 10; c.strokeStyle = 'rgba(255,255,255,.95)'; c.stroke(); c.lineWidth = 6; c.strokeStyle = '#1565c0'; c.stroke(); katkoviiva(r[r.length - 1], [T.nav.lat, T.nav.lon]); }
+    else if (p) katkoviiva(p, [T.nav.lat, T.nav.lon]);
     c.beginPath(); c.arc(tx, ty, NAV_PERILLA * 256 * 2 ** z / (40075016 * Math.cos(T.nav.lat * RAD)), 0, 7); c.fillStyle = 'rgba(232,89,12,.12)'; c.fill();      // perillä-säde kartan mittakaavassa
     if (k3d) lisa.kyltit.push({ x: tx, y: ty, laji: 'nav', d: T.nav, ikoni: navIkoni, nimi: T.nav.nimi, vari: '#a63c00' });
     else { ikoni(navIkoni, null, tx, ty); if (z >= 12) teksti(T.nav.nimi, tx, ty + 14, 12, '#a63c00'); }
@@ -540,6 +679,8 @@ const A = {
     navNappi({ lat: m.lat, lon: m.lon, nimi: m.nimi || MERKIT[m.laji][0] });
   },
   nav() { navIkkuna(); },
+  ajo() { ajoIkkuna(); },
+  ajoUlkoinen() { if (T.nav) ajoAvaa(T.nav); },
   navLopeta() { T.nav = null; talletaT(); piirra(); ilmoita('Navigointi lopetettu.'); },
   saalis(id) { saalisIkkuna(id); },
   alueUusi() { piirtoAloita(); },
@@ -569,11 +710,12 @@ const A = {
     d.innerHTML = '<form method="dialog"><h3>Kartta</h3><label>Karttapohja<select id="kPohja">' + Object.values(KARTAT).map(k => '<option value="' + k.id + '"' + (k === K ? ' selected' : '') + (k.vaatiiAvaimen && !T.as.mmlAvain ? ' disabled' : '') + '>' + k.nimi + (k.vaatiiAvaimen && !T.as.mmlAvain ? ' – vaatii avaimen' : '') + '</option>').join('') + '</select></label>' +
       [['merkitKartalla', 'Karttamerkinnät'], ['saaliitKartalla', 'Saaliit ja havainnot'], ['tuuli', 'Tuulen suunta ja nopeus'], ['tutka', 'Sadetutka (Ilmatieteen laitos)']].map(k => '<label class="cb"><input type="checkbox" data-taso="' + k[0] + '"' + (T.as[k[0]] ? ' checked' : '') + '>' + k[1] + '</label>').join('') +
       '<div class="pieni">Tuulinuoli osoittaa suuntaan, johon tuuli puhaltaa. Tuuli on säämallin ennuste (Open-Meteo) eikä ota huomioon maaston paikallisia pyörteitä. Sadetutka näyttää viimeisimmän tutkakuvan (päivittyy 5 minuutin välein, vaatii verkon); kartalle tuleva nappi näyttää viimeisen tunnin liikkuvana.' + (T.as.mmlAvain ? '' : ' Maanmittauslaitoksen kartat saat käyttöön asettamalla oman avaimen Lisää-sivulla.') + '</div>' +
-      (T.as.mmlAvain ? '<label>3D-maaston korostus<select id="kKorostus">' + [1, 1.5, 2, 3].map(v => '<option value="' + v + '"' + (v === (T.as.korostus || 2) ? ' selected' : '') + '>' + String(v).replace('.', ',') + '×' + (v === 1 ? ' (todellinen)' : '') + '</option>').join('') + '</select></label><div class="pieni">Suomen maasto on loivaa: korostus tekee mäistä ja rinteistä selvempiä.</div>' : '') +
+      (T.as.mmlAvain ? '<label>3D-maaston korostus<select id="kKorostus">' + [1, 1.5, 2, 3].map(v => '<option value="' + v + '"' + (v === (T.as.korostus || 2) ? ' selected' : '') + '>' + String(v).replace('.', ',') + '×' + (v === 1 ? ' (todellinen)' : '') + '</option>').join('') + '</select></label><div class="pieni">Suomen maasto on loivaa: korostus tekee mäistä ja rinteistä selvempiä.</div>' +
+        '<label class="cb"><input type="checkbox" data-taso="rakennukset"' + (T.as.rakennukset !== false ? ' checked' : '') + '>Rakennukset 3D-maastossa</label><div class="pieni">Rakennukset tulevat OpenStreetMapista: kaupungeissa kattavasti korkeuksineen, maaseudulla usein puutteellisesti. Rakennus, jonka korkeutta ei tiedetä, näytetään 5 metrin korkuisena.</div>' : '') +
       '<button type="button" class="nappi" id="kAlue">Lataa näkyvä alue talteen</button>' +
       '<div class="napit"><button type="button" class="nappi paa" id="kSulje">Sulje</button></div></form>';
     d.querySelector('#kPohja').onchange = async ev => { T.as.kartta = ev.target.value; await talletaT(); piirra(); };
-    d.querySelectorAll('[data-taso]').forEach(el => el.onchange = async () => { T.as[el.dataset.taso] = el.checked; await talletaT(); if (el.dataset.taso === 'tutka' && !el.checked && tutka.anim) tutkaSeis(); if (kLive) kLive.piirra(); lisatPaivita(); });
+    d.querySelectorAll('[data-taso]').forEach(el => el.onchange = async () => { T.as[el.dataset.taso] = el.checked; await talletaT(); if (el.dataset.taso === 'tutka' && !el.checked && tutka.anim) tutkaSeis(); if (kLive) kLive.piirra(); lisatPaivita(); m3dPaivita(); });
     if (d.querySelector('#kKorostus')) d.querySelector('#kKorostus').onchange = async ev => { T.as.korostus = +ev.target.value; await talletaT(); m3dPaivita(); };
     d.querySelector('#kAlue').onclick = () => { d.close(); lataaAlueIkkuna(); };
     d.querySelector('#kSulje').onclick = () => d.close();

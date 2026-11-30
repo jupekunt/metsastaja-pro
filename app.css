@@ -208,6 +208,8 @@ input[type=checkbox],input[type=radio]{flex:none;min-width:22px;min-height:22px}
 .knav .navnuoli{flex:none;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#e8590c;transition:transform .4s}
 .knav .navnuoli svg{width:22px;height:22px;fill:#fff;stroke:none}
 .knav.perilla .navnuoli{background:#1f8a4c}
+.knav.ajo .navnuoli{background:#1565c0}
+.knav.ajo.sivussa .navnuoli{background:#c0121c}
 .knav.perilla b{color:#1f8a4c}
 /* 3D-maasto (maasto3d.js): Maanmittauslaitoksen korkeusmallin päällä oleva kartta korvaa litteän kartan; tuuli ja sadetutka eivät näy siinä */
 .kokok>.kmaasto{position:absolute;left:0;top:0;width:100%;height:100%}      /* karttakirjaston oma tyyli (position:relative) ei saa voittaa: muuten kehyksen korkeus on 0 */

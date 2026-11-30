@@ -21,6 +21,7 @@ function m3dKirjastot() {
   M3D.lataus = Promise.all([skripti('js/ulkoiset/maplibre-gl.js'), skripti('js/ulkoiset/geotiff.js')]).then(() => {
     maplibregl.addProtocol('mpohja', async p => { const [, z, x, y] = p.url.replace('mpohja://', '').split('/').map(Number); return { data: await (await m3dPohjapala(z, x, y)).arrayBuffer() }; });
     maplibregl.addProtocol('mkor', async p => { const [z, x, y] = p.url.replace('mkor://', '').split('/').map(Number); return { data: await (await korkeuspala(z, x, y)).arrayBuffer() }; });
+    maplibregl.addProtocol('mrak', async p => { const [z, x, y] = p.url.replace('mrak://', '').split('/').map(Number); return { data: await rakennuspala(z, x, y) }; });
   });
   M3D.lataus.catch(() => { M3D.lataus = null; });
   return M3D.lataus;
@@ -69,6 +70,24 @@ function korkeuspala(z, x, y, sitkea) {
   return p;
 }
 
+// Rakennukset: OpenStreetMapin rakennukset OpenFreeMapin vektoripaloina (ei avainta, CORS sallittu). Korkeus on aineiston render_height
+// (kaupungeissa yleensä annettu; muuten aineiston oletus 5 m). Maaseudulla OpenStreetMapissa on rakennuksia vähän (tarkistettu 2026-11-30).
+// Palan osoitteessa on aineiston versio, joten se luetaan palvelun kuvauksesta (TileJSON) kerran käynnistystä kohden. Palat tallentuvat laitteelle avaimella 'rak/z/x/y'.
+const RAK_KUVAUS = 'https://tiles.openfreemap.org/planet';
+const RAK_LAHDE = 'Rakennukset © OpenStreetMapin tekijät (OpenFreeMap)';
+const rakennuksetPaalla = () => !!(T && T.as.rakennukset !== false);
+let rakOsoite = null;
+async function rakennuspala(z, x, y) {
+  const k = 'rak/' + z + '/' + x + '/' + y, vanha = await laattaLue(k);
+  if (vanha) return vanha.arrayBuffer();
+  if (!navigator.onLine) return new ArrayBuffer(0);      // ei verkkoa eikä tallessa: ei rakennuksia tälle palalle
+  if (!rakOsoite) rakOsoite = fetch(RAK_KUVAUS, { signal: AbortSignal.timeout(15000) }).then(r => r.json()).then(j => j.tiles[0]).catch(x => { rakOsoite = null; throw x; });
+  const r = await fetch((await rakOsoite).replace('{z}', z).replace('{x}', x).replace('{y}', y), { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error('Rakennukset: HTTP ' + r.status);
+  const b = await r.blob(); DB.put('laatat', b, k).catch(() => { });
+  return b.arrayBuffer();
+}
+
 // ---------- näkymä ----------
 function m3dTyyli() {
   const K = kartta();
@@ -78,7 +97,8 @@ function m3dTyyli() {
       pohja: { type: 'raster', tiles: ['mpohja://' + K.id + '/{z}/{x}/{y}'], tileSize: 256, maxzoom: K.maxZ },
       dem: { type: 'raster-dem', tiles: ['mkor://{z}/{x}/{y}'], tileSize: 256, minzoom: 11, maxzoom: 14, encoding: 'terrarium' },
       varjo: { type: 'raster-dem', tiles: ['mkor://{z}/{x}/{y}'], tileSize: 256, minzoom: 11, maxzoom: 14, encoding: 'terrarium' },
-      viivat: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }
+      viivat: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      rakennukset: { type: 'vector', tiles: ['mrak://{z}/{x}/{y}'], minzoom: 13, maxzoom: 14 }
     },
     layers: [
       { id: 'tausta', type: 'background', paint: { 'background-color': '#dfe6dc' } },
@@ -90,7 +110,12 @@ function m3dTyyli() {
       { id: 'vanha', type: 'line', source: 'viivat', filter: ['==', ['get', 'laji'], 'vanha'], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#6a1b9a', 'line-width': 3.5, 'line-dasharray': [.5, 2.5] } },
       { id: 'jalkiReuna', type: 'line', source: 'viivat', filter: ['==', ['get', 'laji'], 'jalki'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': 7 } },
       { id: 'jalki', type: 'line', source: 'viivat', filter: ['==', ['get', 'laji'], 'jalki'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#e01b24', 'line-width': 4 } },
-      { id: 'nav', type: 'line', source: 'viivat', filter: ['==', ['get', 'laji'], 'nav'], paint: { 'line-color': '#e8590c', 'line-width': 3.5, 'line-dasharray': [3, 2] } }
+      { id: 'ajoReuna', type: 'line', source: 'viivat', filter: ['==', ['get', 'laji'], 'ajo'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': 10 } },
+      { id: 'ajo', type: 'line', source: 'viivat', filter: ['==', ['get', 'laji'], 'ajo'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#1565c0', 'line-width': 6 } },
+      { id: 'nav', type: 'line', source: 'viivat', filter: ['==', ['get', 'laji'], 'nav'], paint: { 'line-color': '#e8590c', 'line-width': 3.5, 'line-dasharray': [3, 2] } },
+      // rakennukset todellisessa korkeudessa (maaston korostus ei koske niitä); hide_3d = rakennuksen ääriviiva, jonka osat on piirretty erikseen
+      { id: 'rakennukset', type: 'fill-extrusion', source: 'rakennukset', 'source-layer': 'building', minzoom: 13, filter: ['!', ['to-boolean', ['get', 'hide_3d']]], layout: { visibility: rakennuksetPaalla() ? 'visible' : 'none' },
+        paint: { 'fill-extrusion-color': '#d9c7ad', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 5], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': .92 } }
     ],
     terrain: { source: 'dem', exaggeration: T.as.korostus || 2 },
     sky: { 'sky-color': '#8db8d8', 'horizon-color': '#dbe8f0', 'fog-color': '#dbe8f0', 'sky-horizon-blend': .6, 'horizon-fog-blend': .5, 'fog-ground-blend': .4 }
@@ -103,7 +128,7 @@ function m3dPaivita() {
   kokok.classList.add('maasto');
   if (!M3D.el) { M3D.el = document.createElement('div'); M3D.el.className = 'kmaasto'; M3D.el.id = 'kMaasto'; }
   if (M3D.el.parentElement !== kokok) { kokok.insertBefore(M3D.el, kokok.firstChild); if (M3D.kartta) M3D.kartta.resize(); }      // näkymä piirrettiin uudelleen: sama kartta siirretään uuteen kehykseen
-  const te = $('#kTekija'); if (te) { const t = kartta().tekija + ' · ' + KOR_LAHDE; if (te.textContent !== t) te.textContent = t; }
+  const te = $('#kTekija'); if (te) { const t = kartta().tekija + ' · ' + KOR_LAHDE + (rakennuksetPaalla() ? ' · ' + RAK_LAHDE : ''); if (te.textContent !== t) te.textContent = t; }
   if (!M3D.kartta) { m3dAvaa(); return; }
   if (!M3D.valmis) return;
   m3dSeuraa(); m3dTasot();
@@ -136,6 +161,8 @@ function m3dSeuraa(heti) {
   const m = M3D.kartta, b = kLive && kLive.vene; if (!m) return;
   if (M3D.pohja !== kartta().id) { M3D.pohja = kartta().id; m.setStyle(m3dTyyli()); M3D.data = {}; m.once('styledata', () => m3dTasot()); }
   if (+m.getTerrain()?.exaggeration !== (T.as.korostus || 2)) m.setTerrain({ source: 'dem', exaggeration: T.as.korostus || 2 });
+  const nakyvyys = rakennuksetPaalla() ? 'visible' : 'none';
+  if (m.getLayer('rakennukset') && m.getLayoutProperty('rakennukset', 'visibility') !== nakyvyys) m.setLayoutProperty('rakennukset', 'visibility', nakyvyys);
   if (b) {
     if (!M3D.oma) { const el = document.createElement('div'); el.className = 'm3doma'; el.innerHTML = '<i></i><b></b>'; M3D.oma = new maplibregl.Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat([b.lon, b.lat]).addTo(m); }
     M3D.oma.setLngLat([b.lon, b.lat]); M3D.oma.setRotation(b.suunta || 0);
@@ -154,7 +181,9 @@ function m3dTasot() {
   if (piirto) viiva(piirto.p.length > 2 ? piirto.p.concat([piirto.p[0]]) : piirto.p, 'piirto');
   if (naytetty) viiva(naytetty.p, 'vanha');
   if (kLive && kLive.pts && kLive.pts.length > 1) viiva(kLive.pts.map(p => [p[2], p[1]]), 'jalki', true);
-  const b = kLive && kLive.vene; if (T.nav && b) viiva([[b.lat, b.lon], [T.nav.lat, T.nav.lon]], 'nav');
+  const b = kLive && kLive.vene, r = T.nav && T.nav.ajo && T.nav.ajo.p;
+  if (r) { viiva(r, 'ajo'); viiva([r[r.length - 1], [T.nav.lat, T.nav.lon]], 'nav'); }
+  else if (T.nav && b) viiva([[b.lat, b.lon], [T.nav.lat, T.nav.lon]], 'nav');
   const data = { type: 'FeatureCollection', features: f }, tunnus = JSON.stringify(data);
   if (M3D.data.viivat !== tunnus) { M3D.data.viivat = tunnus; m.getSource('viivat').setData(data); }
   // merkit: tolppa ja kuvake samoilla kuvilla kuin litteässä 3D-näkymässä (piirraKyltti3d); tehdään uudelleen vain, kun tiedot muuttuvat
