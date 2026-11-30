@@ -191,6 +191,7 @@ function m3dTasot() {
   if (T.as.merkitKartalla) for (const x of T.merkit) halutut.set('m' + x.id + x.laji + x.nimi + x.lat + x.lon, { lat: x.lat, lon: x.lon, ky: { ikoni: merkkiIkoni, d: x, nimi: x.nimi || (MERKIT[x.laji] || MERKIT.muu)[0], vari: '#12222f' }, avaa: () => A.merkkiMuokkaa(x.id) });
   if (T.as.saaliitKartalla) for (const x of T.saaliit) if (x.lat != null) halutut.set('s' + x.id + x.laji + x.maara + x.lat + x.lon, { lat: x.lat, lon: x.lon, ky: { ikoni: saalisIkoni, d: x, nimi: x.laji + (x.maara > 1 ? ' × ' + x.maara : ''), vari: x.tyyppi === 'saalis' ? '#8f1d12' : '#0d47a1' }, avaa: () => A.saalis(x.id) });
   if (T.nav) halutut.set('n' + T.nav.lat + T.nav.lon + T.nav.nimi, { lat: T.nav.lat, lon: T.nav.lon, ky: { ikoni: navIkoni, d: null, nimi: T.nav.nimi, vari: '#a63c00' }, avaa: () => navIkkuna() });
+  if (haku.kohde) { const hk = haku.kohde; halutut.set('h' + hk.lat + hk.lon + hk.nimi, { lat: hk.lat, lon: hk.lon, ky: { ikoni: c => { c.translate(0, 12); hakuIkoni(c); }, d: null, nimi: hk.nimi, vari: '#4a148c' }, avaa: () => hakuValinta(hk) }); }
   for (const [k, mk] of M3D.merkit) if (!halutut.has(k)) { mk.remove(); M3D.merkit.delete(k); }
   for (const [k, h] of halutut) {
     if (M3D.merkit.has(k)) continue;

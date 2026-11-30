@@ -90,6 +90,7 @@ function nKartta() {
     '<div class="knapit"><button data-a="keskita" id="lKarttaK" aria-label="Keskitä omaan sijaintiin" title="Keskitä omaan sijaintiin">' + KESKITA + '</button>' +
     '<button data-a="kompassi" id="kKompassi" aria-label="Käännä kartta kulkusuuntaan" title="Pohjoinen ylös / kulkusuunta ylös / 3D"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6"/><path d="M12 3.6l3.1 8.4H8.9z" fill="#e01b24" stroke="none"/><path d="M12 20.4L8.9 12h6.2z" fill="#9aa7b1" stroke="none"/></svg></button>' +
     '<button data-a="zoom" data-id="1" aria-label="Lähennä">+</button><button data-a="zoom" data-id="-1" aria-label="Loitonna">−</button>' +
+    '<button data-a="haku" id="kHakuNappi" aria-label="Hae osoite tai paikka" title="Hae osoite tai paikka"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg></button>' +
     '<button data-a="merkki" aria-label="Lisää merkintä" title="Lisää merkintä">' + PIN + '</button>' +
     '<button data-a="nav" id="kNavNappi" aria-label="Navigoi kohteeseen" title="Navigoi kohteeseen"><svg viewBox="0 0 24 24"><path d="M12 2.5l6.5 17.5-6.5-3.8-6.5 3.8z"/></svg></button>' +
     '<button data-a="ajo" id="kAjoNappi" aria-label="Ajo-ohje autolla kohteeseen" title="Ajo-ohje autolla kohteeseen">' + AUTO + '</button>' +
@@ -194,10 +195,11 @@ function nLisaa() {
     '<div class="kortti"><h2>Karttamerkinnät (' + T.merkit.length + ')</h2>' + (T.merkit.length ? '<div class="plista">' + T.merkit.map(m => '<div class="rivi" data-a="merkkiMuokkaa" data-id="' + m.id + '"><span class="lajimerkki" style="background:' + MERKIT[m.laji][1] + '">' + MERKIT[m.laji][2] + '</span><div class="v"><b>' + e(m.nimi || MERKIT[m.laji][0]) + '</b><span class="pieni">' + e(MERKIT[m.laji][0]) + ' · ' + koord(m.lat, m.lon) + '</span></div></div>').join('') + '</div>'
       : '<div class="pieni">Ei merkintöjä. Lisää passipaikat, tornit, ruokintapaikat ja muut kohteet kartan merkintänapista.</div>') + '</div>' +
     '<div class="kortti"><h2>Kartat ilman verkkoa</h2><div class="pieni">Katsomasi kartta-alueet tallentuvat laitteelle itsestään ja näkyvät sen jälkeen ilman verkkoa. Kokonaisen alueen voi ladata talteen etukäteen Maanmittauslaitoksen kartoista (kartan tasonappi → Lataa näkyvä alue). <span id="karttaTila"></span></div><div class="napit"><button class="nappi vaara" data-a="tyhjennaKartat">Poista tallennetut kartat</button></div></div>' +
+    osKortti() +
     '<div class="kortti"><h2>Varmuuskopio</h2><div class="pieni">Tiedot ovat vain tämän laitteen selaimessa. Jos selaimen tiedot tyhjennetään tai puhelin vaihtuu, ne häviävät – vie kopio talteen säännöllisesti.' + (T.kopio ? ' Viimeisin kopio ' + pvm(T.kopio) + '.' : ' Kopiota ei ole vielä otettu.') + (vanha ? ' <b>Ota uusi kopio.</b>' : '') + '</div>' +
     '<div class="napit"><button class="nappi paa" data-a="vie">Vie varmuuskopio</button><button class="nappi" data-a="tuo">Palauta kopiosta</button></div><input type="file" id="tuoTiedosto" accept=".json,application/json" hidden></div>' +
     (T.saajono.length ? '<div class="kortti"><h2>Sää</h2><div class="pieni">' + T.saajono.length + ' jahdin sää odottaa verkkoyhteyttä.</div><div class="napit"><button class="nappi" data-a="saaNyt">Hae nyt</button></div></div>' : '') +
-    '<div class="kortti"><h2>Hyvä tietää</h2><div class="pieni">Jahdin tallennus toimii vain, kun sovellus on auki ja näyttö päällä; sovellus pitää näytön päällä itse. Karttapohja haetaan valitusta karttapalvelusta ja sää Open-Meteosta noin kilometrin tarkkuuteen pyöristetyllä sijainnilla, jolloin palvelu näkee, mitä aluetta katsot. Muuta tietoa laitteelta ei lähde. Sovellus on muistiinpanojen ja suunnistuksen apu: se ei korvaa karttaa ja kompassia, eikä se tiedä metsästysaikoja, lupia tai alueiden todellisia rajoja.</div></div>';
+    '<div class="kortti"><h2>Hyvä tietää</h2><div class="pieni">Jahdin tallennus toimii vain, kun sovellus on auki ja näyttö päällä; sovellus pitää näytön päällä itse. Karttapohja haetaan valitusta karttapalvelusta ja sää Open-Meteosta noin kilometrin tarkkuuteen pyöristetyllä sijainnilla, jolloin palvelu näkee, mitä aluetta katsot. Osoitehaun hakusana lähtee OpenStreetMapin hakupalveluihin (Nominatim, Photon), paitsi kun osoite löytyy laitteelle ladatuista osoitteista; ajoreittiä laskettaessa oma sijainti ja kohde lähtevät reitityspalveluun (OSRM). Muuta tietoa laitteelta ei lähde. Sovellus on muistiinpanojen ja suunnistuksen apu: se ei korvaa karttaa ja kompassia, eikä se tiedä metsästysaikoja, lupia tai alueiden todellisia rajoja.</div></div>';
 }
 function merkit() {
   $('#lisaaMerkki').textContent = kopioVanha() ? '!' : '';
@@ -212,7 +214,7 @@ function piirra() {
   merkit();
   lk = null; paivitaLive();
   if (nakyma === 'yksi' && $('#kartta')) DB.get('jaljet', valittu).then(p => { if (!p || !p.length || !$('#kartta')) return; jalki = p; const uusi = !dv; if (uusi) dv = { lat: 0, lon: 0, z: 10, seuraa: false }; kYksi = new Kartta($('#kartta'), dv); kYksi.pts = p; if (uusi) kYksi.sovita(p); kYksi.piirra(); if ($('#kayra') && p.length > 1) piirraKayra($('#kayra'), p); });
-  if (nakyma === 'lisaa') { paivitaKarttaTila(); paivitaGpsTila(); }
+  if (nakyma === 'lisaa') { paivitaKarttaTila(); paivitaGpsTila(); osKorttiPaivita(); }
 }
 
 // ---------- karttapohjat ----------
@@ -443,13 +445,14 @@ function navIkkuna() {
     (T.nav ? '<div class="pieni">Nyt: <b>' + e(T.nav.nimi) + '</b></div><button type="button" class="nappi vaara" id="nLopeta">Lopeta navigointi</button>' : '') +
     (lista.length ? '<div class="plista">' + lista.map((k, i) => '<div class="rivi" data-nav="' + i + '"><span class="lajimerkki" style="background:' + (k.laji ? (MERKIT[k.laji] || MERKIT.muu)[1] : '#e8590c') + '">' + (k.laji ? (MERKIT[k.laji] || MERKIT.muu)[2] : '⚑') + '</span><div class="v"><b>' + e(k.nimi) + '</b><span class="pieni">' + e(k.kuvaus) + (k.d != null ? ' · ' + km(k.d) : '') + '</span></div></div>').join('') + '</div>'
       : '<div class="pieni">Ei merkintöjä. Lisää kohteita merkintänapista, tai valitse kohta kartalta.</div>') +
-    '<button type="button" class="nappi" id="nKartta">Valitse kohta kartalta</button>' +
+    '<button type="button" class="nappi" id="nHaku">Hae osoitteella</button><button type="button" class="nappi" id="nKartta">Valitse kohta kartalta</button>' +
     '<div class="pieni">Opastus näyttää suoran suunnan ja etäisyyden kohteeseen. Viiva ei kierrä soita, vesistöjä eikä muita esteitä – katso maasto kartalta.</div>' +
     '<div class="napit"><button type="button" class="nappi" id="nPeru">Sulje</button></div></form>';
   d.querySelectorAll('[data-nav]').forEach(r => r.onclick = () => { d.close(); navAloita(lista[+r.dataset.nav]); });
   if (T.nav) d.querySelector('#nLopeta').onclick = () => { d.close(); A.navLopeta(); };
   d.querySelector('#nKartta').onclick = () => { d.close(); nakyma = 'kartta'; piirra(); ilmoita('Napauta kohdetta kartalla.'); napautusCb = (la, lo) => { napautusCb = null; navAloita({ lat: la, lon: lo, nimi: 'Valittu kohta' }); }; };
   d.querySelector('#nPeru').onclick = () => d.close();
+  d.querySelector('#nHaku').onclick = () => hakuIkkuna();
   d.showModal();
 }
 // ---------- ajo-ohje autolla ----------
@@ -470,7 +473,7 @@ function ajoIkkuna() {
   d.innerHTML = '<form method="dialog"><h3>Ajo-ohje autolla</h3>' +
     (lista.length ? '<div class="plista">' + lista.map((k, i) => '<div class="rivi" data-ajo="' + i + '"><span class="lajimerkki" style="background:' + (k.laji ? (MERKIT[k.laji] || MERKIT.muu)[1] : '#e8590c') + '">' + (k.laji ? (MERKIT[k.laji] || MERKIT.muu)[2] : '⚑') + '</span><div class="v"><b>' + e(k.nimi) + '</b><span class="pieni">' + e(k.kuvaus) + (k.d != null ? ' · ' + km(k.d) + ' linnuntietä' : '') + '</span></div></div>').join('') + '</div>'
       : '<div class="pieni">Ei merkintöjä. Lisää esimerkiksi auton tai kokoontumispaikan merkintä, tai valitse kohta kartalta.</div>') +
-    '<button type="button" class="nappi" id="aKartta">Valitse kohta kartalta</button>' +
+    '<button type="button" class="nappi" id="aHaku">Hae osoitteella</button><button type="button" class="nappi" id="aKartta">Valitse kohta kartalta</button>' +
     '<label class="cb"><input type="checkbox" id="aUlkoinen">Avaa Google Mapsissa tämän kartan sijaan</label>' +
     '<div class="pieni">Reitti lasketaan teitä pitkin omasta sijainnistasi (OpenStreetMapin tiet, OSRM-palvelu) ja piirretään tälle kartalle. Laskeminen tarvitsee verkkoyhteyden; laskettu reitti säilyy ilman verkkoakin. Tien päästä opastus jatkuu suorana suuntana kohteeseen. Puomit ja tien kunto eivät näy reitissä.</div>' +
     '<div class="napit"><button type="button" class="nappi" id="aPeru">Sulje</button></div></form>';
@@ -478,7 +481,100 @@ function ajoIkkuna() {
   d.querySelectorAll('[data-ajo]').forEach(r => r.onclick = () => valitse(lista[+r.dataset.ajo]));
   d.querySelector('#aKartta').onclick = () => { const ulk = d.querySelector('#aUlkoinen').checked; d.close(); nakyma = 'kartta'; piirra(); ilmoita('Napauta kohdetta kartalla.'); napautusCb = (la, lo) => { napautusCb = null; const k = { lat: la, lon: lo, nimi: 'Valittu kohta' }; if (ulk) ajoAvaa(k); else navAloita(Object.assign(k, { ajo: true })); }; };
   d.querySelector('#aPeru').onclick = () => d.close();
+  d.querySelector('#aHaku').onclick = () => hakuIkkuna();
   d.showModal();
+}
+// ---------- osoite- ja paikkahaku ----------
+// Ensin Nominatim (OpenStreetMap; osoitteet, kylät, tunturit, järvet, rakennukset), ja jos se ei löydä mitään, Photon (sallii epätarkemman haun,
+// löytää esim. tien ilman talonumeroa). Molemmat ilman avainta. Nominatimin käyttöehdot: vain käyttäjän käynnistämä haku (ei haku kirjoittaessa), enintään 1 haku/s.
+// Maaseudun talonumero-osoitteita OpenStreetMapissa on vähän (tarkistettu 2026-11-30).
+const HAKU_N = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&countrycodes=fi&accept-language=fi&addressdetails=1&q=';
+const HAKU_P = 'https://photon.komoot.io/api/?limit=8&bbox=19,59.5,32,70.2&q=';
+const haku = { kohde: null, tulokset: [], viime: 0 };
+// kylä tai kaupunginosa ja kunta, esim. "Kiipu, Jokioinen" (pelkkä kylän nimi ei kerro, missä päin Suomea ollaan)
+const hakuPaikkakunta = a => [...new Set([a.village || a.hamlet || a.suburb, a.city || a.town || a.municipality || a.county].filter(Boolean))].join(', ');
+// Laitteelle ladatut osoitteet (osoitteet.js) ensin: talonumerollinen osoite, joka löytyy laitteelta, ei lähde verkkoon. Muuten (tai ilman tuloksia)
+// verkkohaku, jos yhteys on; laitteen tulokset näytetään ensimmäisinä.
+async function osoiteHae(q) {
+  let oma = [];
+  try { oma = await osHae(q); } catch (x) { }
+  if (!navigator.onLine || (oma.length && /\d/.test(q) && !/\(numeroa/.test(oma[0].kuvaus))) return oma;
+  let verkko = [];
+  try { verkko = await verkkoHae(q); } catch (x) { if (!oma.length) throw x; }
+  return oma.concat(verkko.filter(k => !oma.some(m => etaisyys(m.lat, m.lon, k.lat, k.lon) < 30))).slice(0, 10);
+}
+async function verkkoHae(q) {
+  const odota = 1100 - (Date.now() - haku.viime); if (odota > 0) await new Promise(ok => setTimeout(ok, odota));
+  haku.viime = Date.now();
+  const r = await fetch(HAKU_N + encodeURIComponent(q), { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error('osoitehaku: HTTP ' + r.status);
+  let lista = (await r.json()).map(f => {
+    const a = f.address || {}, katu = [a.road, a.house_number].filter(Boolean).join(' '), pk = hakuPaikkakunta(a);
+    const nimi = f.name || katu || f.display_name.split(',')[0];
+    return { nimi, kuvaus: [f.name && katu && katu !== f.name ? katu : '', pk !== nimi ? pk : ''].filter(Boolean).join(', '), lat: +(+f.lat).toFixed(6), lon: +(+f.lon).toFixed(6) };
+  });
+  if (!lista.length) {
+    const r2 = await fetch(HAKU_P + encodeURIComponent(q), { signal: AbortSignal.timeout(15000) });
+    if (r2.ok) lista = (await r2.json()).features.map(f => {
+      const p = f.properties, katu = [p.street, p.housenumber].filter(Boolean).join(' '), pk = p.city || p.county || '', nimi = p.name || katu || pk;
+      return { nimi, kuvaus: [p.name && katu ? katu : '', pk !== nimi ? pk : ''].filter(Boolean).join(', ') + (p.housenumber || !/\d/.test(q) ? '' : ' (talonumeroa ei löytynyt)'), lat: +f.geometry.coordinates[1].toFixed(6), lon: +f.geometry.coordinates[0].toFixed(6) };
+    });
+  }
+  // sama paikka kahdesti (esim. talo ja sen liike): vain ensimmäinen
+  return lista.filter((k, i) => k.nimi && !lista.slice(0, i).some(m => etaisyys(m.lat, m.lon, k.lat, k.lon) < 30 && m.nimi === k.nimi));
+}
+function hakuRivit(lista, etu) {
+  const p = navPaikka();
+  return lista.map((k, i) => '<div class="rivi" data-' + etu + '="' + i + '"><span class="lajimerkki" style="background:#6a1b9a"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="5.5"/><path d="M15 15l4.5 4.5"/></svg></span><div class="v"><b>' + e(k.nimi) + '</b><span class="pieni">' + e(k.kuvaus || '') + (p ? (k.kuvaus ? ' · ' : '') + km(etaisyys(p[0], p[1], k.lat, k.lon)) : '') + '</span></div></div>').join('');
+}
+// Hakuikkuna: kirjoita osoite tai paikan nimi ja paina Hae. Tyhjänä näytetään viimeisimmät valinnat.
+function hakuIkkuna(alku) {
+  const d = $('#dlg');
+  d.innerHTML = '<form method="dialog" id="hLomake"><h3>Hae osoite tai paikka</h3><div class="hakurivi"><input id="hTeksti" type="search" enterkeyhint="search" autocomplete="off" placeholder="esim. Kirkkotie 5 Jokioinen tai Iso-Syöte"><button type="submit" class="nappi paa" id="hHae">Hae</button></div>' +
+    '<div id="hTila" class="pieni"></div><div class="plista" id="hLista"></div>' +
+    '<div class="pieni" id="hOhje">Haku: OpenStreetMap (Nominatim, Photon). Maaseudun talonumeroita puuttuu usein – lataa koko Suomen osoitteet laitteelle Lisää-sivulta, tai kokeile tien tai kylän nimeä.</div>' +
+    '<div class="napit"><button type="button" class="nappi" id="hSulje">Sulje</button></div></form>';
+  const tila = d.querySelector('#hTila'), lista = d.querySelector('#hLista'), inp = d.querySelector('#hTeksti');
+  const nayta = (l, otsikko) => { haku.tulokset = l; tila.textContent = otsikko; lista.innerHTML = hakuRivit(l, 'haku'); lista.querySelectorAll('[data-haku]').forEach(r => r.onclick = () => hakuValinta(haku.tulokset[+r.dataset.haku])); };
+  if (T.haut && T.haut.length) nayta(T.haut, 'Viimeisimmät:');
+  d.querySelector('#hLomake').onsubmit = async ev => {
+    ev.preventDefault(); const q = inp.value.trim(); if (q.length < 2) return;
+    if (!navigator.onLine && !(await osTila())) { tila.textContent = 'Ei verkkoyhteyttä. Kun lataat osoitteet laitteelle (Lisää-sivu), osoitehaku toimii ilman verkkoa.'; return; }
+    tila.textContent = 'Haetaan…'; lista.innerHTML = ''; d.querySelector('#hHae').disabled = true;
+    try { const l = await osoiteHae(q); if (!d.contains(tila)) return; nayta(l, l.length ? l.length + (l.length === 1 ? ' tulos' : ' tulosta') + ':' : 'Ei tuloksia haulla "' + q + '".'); }
+    catch (x) { if (d.contains(tila)) tila.textContent = 'Haku epäonnistui (' + (x.name === 'TimeoutError' || x.name === 'AbortError' ? 'aikakatkaisu' : x.message) + ').'; }
+    finally { const b = d.querySelector('#hHae'); if (b) b.disabled = false; }
+  };
+  d.querySelector('#hSulje').onclick = () => d.close();
+  if (alku) inp.value = alku;
+  osTila().then(t => { const o = d.querySelector('#hOhje'); if (o && t && t.valmiit.length) o.textContent = 'Osoitteet haetaan ensin laitteelta (' + OS_LAHDE + (t.valmiit.length < t.hak.osat.length ? ', osa Suomesta ladattu' : '') + '), paikannimet OpenStreetMapista (vaatii verkon).'; });
+  d.showModal(); inp.focus();
+}
+// Valitun paikan toiminnot: ajoreitti, kävelynavigointi, näyttö kartalla, tallennus merkinnäksi.
+function hakuValinta(k) {
+  const d = $('#dlg'), p = navPaikka();
+  T.haut = [k].concat((T.haut || []).filter(x => !(x.lat === k.lat && x.lon === k.lon))).slice(0, 6); talletaT();
+  d.innerHTML = '<form method="dialog"><h3>' + e(k.nimi) + '</h3><div class="pieni">' + e(k.kuvaus || '') + (k.kuvaus ? ' · ' : '') + koord(k.lat, k.lon) + (p ? ' · ' + km(etaisyys(p[0], p[1], k.lat, k.lon)) + ' linnuntietä' : '') + '</div>' +
+    '<button type="button" class="nappi paa" id="vAjo">Ajoreitti autolla</button><button type="button" class="nappi" id="vKavele">Navigoi kävellen (suora suunta)</button>' +
+    '<button type="button" class="nappi" id="vKartta">Näytä kartalla</button><button type="button" class="nappi" id="vMerkki">Tallenna merkinnäksi</button>' +
+    (haku.kohde ? '<button type="button" class="nappi" id="vPois">Poista hakutulos kartalta</button>' : '') +
+    '<div class="napit"><button type="button" class="nappi" id="vTakaisin">Uusi haku</button><button type="button" class="nappi" id="vSulje">Sulje</button></div></form>';
+  const q = s => d.querySelector(s);
+  q('#vAjo').onclick = () => { d.close(); haku.kohde = null; navAloita(Object.assign({}, k, { ajo: true })); };
+  q('#vKavele').onclick = () => { d.close(); haku.kohde = null; navAloita(k); };
+  q('#vKartta').onclick = () => {
+    d.close(); haku.kohde = k; nakyma = 'kartta'; lv.seuraa = false; lv.alussa = false; lv.lat = k.lat; lv.lon = k.lon; lv.z = Math.max(lv.z, 14);
+    piirra(); if (kLive) { kLive.piirra(); seuraaMerkki(); } if (maastoAuki()) M3D.kartta.jumpTo({ center: [k.lon, k.lat] });
+  };
+  q('#vMerkki').onclick = async () => { d.close(); const m = { id: uusiId(), laji: 'muu', nimi: k.nimi, huom: k.kuvaus || '', lat: k.lat, lon: k.lon, luotu: Date.now() }; T.merkit.push(m); haku.kohde = null; await talletaT(); ilmoita('Merkintä tallennettu: ' + m.nimi); piirra(); };
+  if (q('#vPois')) q('#vPois').onclick = () => { d.close(); haku.kohde = null; piirra(); };
+  q('#vTakaisin').onclick = () => hakuIkkuna();
+  q('#vSulje').onclick = () => d.close();
+  d.showModal();
+}
+function hakuIkoni(c) {
+  c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-3, -6, -9, -9, -9, -16); c.arc(0, -16, 9, Math.PI, 0); c.bezierCurveTo(9, -9, 3, -6, 0, 0); c.closePath();
+  c.fillStyle = '#6a1b9a'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(); c.beginPath(); c.arc(0, -16, 3.2, 0, 7); c.fillStyle = '#fff'; c.fill();
 }
 // Lisää lomakkeeseen (merkintä, saalis, havainto) napin "Navigoi tänne".
 function navNappi(k) {
@@ -533,6 +629,13 @@ function piirraLisat(c, X, Y, W, H, z) {
     if (k3d) lisa.kyltit.push({ x: tx, y: ty, laji: 'nav', d: T.nav, ikoni: navIkoni, nimi: T.nav.nimi, vari: '#a63c00' });
     else { ikoni(navIkoni, null, tx, ty); if (z >= 12) teksti(T.nav.nimi, tx, ty + 14, 12, '#a63c00'); }
   }
+  // osoitehaun tulos ("Näytä kartalla"): violetti nuppineula, napautus avaa paikan toiminnot
+  if (haku.kohde) {
+    const hk = haku.kohde, x = X(hk.lon), y = Y(hk.lat);
+    lisa.osumat.push({ x, y: k3d ? y : y - 16, r: 24, laji: 'haku', d: hk });
+    if (k3d) lisa.kyltit.push({ x, y, laji: 'haku', d: hk, ikoni: c2 => { c2.translate(0, 12); hakuIkoni(c2); }, nimi: hk.nimi, vari: '#4a148c' });
+    else { ikoni(hakuIkoni, null, x, y); if (z >= 9) teksti(hk.nimi, x, y + 4, 12, '#4a148c'); }
+  }
   if (T.as.saaliitKartalla && z >= 9) for (const s of T.saaliit) {
     if (s.lat == null) continue; const x = X(s.lon), y = Y(s.lat); if (!sisalla(x, y)) continue; const sa = s.tyyppi === 'saalis', nimi = s.laji + (s.maara > 1 ? ' × ' + s.maara : '');
     lisa.osumat.push({ x, y, r: 22, laji: 'saalis', d: s });
@@ -570,7 +673,7 @@ function piirraLisat(c, X, Y, W, H, z) {
 // Kartan napautus: avaa lähimmän merkinnän tai kirjauksen.
 function karttaNapautus(x, y) {
   let paras = null, pd = Infinity; for (const o of lisa.osumat) { const d = Math.hypot(o.x - x, o.y - y); if (d <= o.r && d < pd) { pd = d; paras = o; } }
-  if (paras) paras.laji === 'merkki' ? A.merkkiMuokkaa(paras.d.id) : paras.laji === 'nav' ? navIkkuna() : A.saalis(paras.d.id);
+  if (paras) paras.laji === 'merkki' ? A.merkkiMuokkaa(paras.d.id) : paras.laji === 'nav' ? navIkkuna() : paras.laji === 'haku' ? hakuValinta(paras.d) : A.saalis(paras.d.id);
 }
 // 3D-näkymän pystykyltit: merkinnät ja kirjaukset tolpan päässä kallistetun kartan päällä omalla, kallistamattomalla piirtoalustalla (#kMerkit3d).
 // Paikka lasketaan samalla projektiolla kuin pohjan kallistettu kartta (k.kall). Kyltin taulun kohdalle kirjataan napautusalue kartan tasolle.
@@ -680,6 +783,17 @@ const A = {
   },
   nav() { navIkkuna(); },
   ajo() { ajoIkkuna(); },
+  haku() { hakuIkkuna(); },
+  osLataa() {
+    if (!navigator.onLine) { ilmoita('Lataus tarvitsee verkkoyhteyden.'); return; }
+    osLataa(osKorttiPaivita).then(async () => {
+      const t = await osTila(), valmis = t && t.hak && t.valmiit.length === t.hak.osat.length;
+      ilmoita(OS.viimeVirhe ? OS.viimeVirhe : valmis ? 'Koko Suomen osoitteet ladattu – osoitehaku toimii ilman verkkoa.' : 'Osoitteiden lataus keskeytetty. Ladatut osat jäivät talteen.');
+    });
+    osKorttiPaivita();
+  },
+  osKeskeyta() { osKeskeyta(); },
+  async osPoista() { if (!confirm('Poistetaanko laitteelle ladatut osoitteet?')) return; await osPoista(); ilmoita('Osoitteet poistettu.'); osKorttiPaivita(); },
   ajoUlkoinen() { if (T.nav) ajoAvaa(T.nav); },
   navLopeta() { T.nav = null; talletaT(); piirra(); ilmoita('Navigointi lopetettu.'); },
   saalis(id) { saalisIkkuna(id); },

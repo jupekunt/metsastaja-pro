@@ -209,6 +209,9 @@ input[type=checkbox],input[type=radio]{flex:none;min-width:22px;min-height:22px}
 .knav .navnuoli svg{width:22px;height:22px;fill:#fff;stroke:none}
 .knav.perilla .navnuoli{background:#1f8a4c}
 .knav.ajo .navnuoli{background:#1565c0}
+.hakurivi{display:flex;gap:8px;align-items:stretch}
+.hakurivi input{flex:1;min-width:0}
+.hakurivi .nappi{flex:none;width:auto;margin:0;padding:0 18px}
 .knav.ajo.sivussa .navnuoli{background:#c0121c}
 .knav.perilla b{color:#1f8a4c}
 /* 3D-maasto (maasto3d.js): Maanmittauslaitoksen korkeusmallin päällä oleva kartta korvaa litteän kartan; tuuli ja sadetutka eivät näy siinä */
