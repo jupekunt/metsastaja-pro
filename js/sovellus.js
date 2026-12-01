@@ -78,7 +78,6 @@ function vuosiValinta() {
   matkat.forEach(m => v.add(String(new Date(m.alku).getFullYear()))); T.saaliit.forEach(x => v.add(String(new Date(x.aika).getFullYear())));
   return '<select data-c="vuosi">' + [...v].sort().reverse().map(y => '<option' + (y === vuosi ? ' selected' : '') + '>' + y + '</option>').join('') + '<option value="kaikki"' + (vuosi === 'kaikki' ? ' selected' : '') + '>Kaikki</option></select>';
 }
-const AUTO = '<svg viewBox="0 0 24 24"><path d="M3.5 16.5v-4l2.2-5.2c.3-.7.9-1.1 1.6-1.1h9.4c.7 0 1.3.4 1.6 1.1l2.2 5.2v4zM3.5 12.5h17M5.5 16.5v2.2M18.5 16.5v2.2"/><circle cx="7.3" cy="14.4" r=".6"/><circle cx="16.7" cy="14.4" r=".6"/></svg>';
 const PIN = '<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>';
 // Päänäkymä: koko ruudun maastokartta. Päällä nopeus ja kulkusuunta, kartan napit ja jahdin tila.
 function nKartta() {
@@ -93,7 +92,6 @@ function nKartta() {
     '<button data-a="haku" id="kHakuNappi" aria-label="Hae osoite tai paikka" title="Hae osoite tai paikka"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg></button>' +
     '<button data-a="merkki" aria-label="Lisää merkintä" title="Lisää merkintä">' + PIN + '</button>' +
     '<button data-a="nav" id="kNavNappi" aria-label="Navigoi kohteeseen" title="Navigoi kohteeseen"><svg viewBox="0 0 24 24"><path d="M12 2.5l6.5 17.5-6.5-3.8-6.5 3.8z"/></svg></button>' +
-    '<button data-a="ajo" id="kAjoNappi" aria-label="Ajo-ohje autolla kohteeseen" title="Ajo-ohje autolla kohteeseen">' + AUTO + '</button>' +
     '<button data-a="kartat" aria-label="Karttapohja ja tasot" title="Karttapohja ja tasot"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg></button></div>' +
     '<button class="ktutka" id="kTutka" data-a="tutkaAnim" hidden title="Näytä viimeisen tunnin sadekuvat liikkuvana"><b></b><span></span></button>' +
     '<button class="ktila" id="kTila" data-a="jahtiSivu"></button>' + palkki + '<div class="ktekija"><span id="kTekija">' + kartta().tekija + '</span><span id="kTutkaL" hidden></span></div></div>';
@@ -446,43 +444,26 @@ function navIkkuna() {
     (lista.length ? '<div class="plista">' + lista.map((k, i) => '<div class="rivi" data-nav="' + i + '"><span class="lajimerkki" style="background:' + (k.laji ? (MERKIT[k.laji] || MERKIT.muu)[1] : '#e8590c') + '">' + (k.laji ? (MERKIT[k.laji] || MERKIT.muu)[2] : '⚑') + '</span><div class="v"><b>' + e(k.nimi) + '</b><span class="pieni">' + e(k.kuvaus) + (k.d != null ? ' · ' + km(k.d) : '') + '</span></div></div>').join('') + '</div>'
       : '<div class="pieni">Ei merkintöjä. Lisää kohteita merkintänapista, tai valitse kohta kartalta.</div>') +
     '<button type="button" class="nappi" id="nHaku">Hae osoitteella</button><button type="button" class="nappi" id="nKartta">Valitse kohta kartalta</button>' +
-    '<div class="pieni">Opastus näyttää suoran suunnan ja etäisyyden kohteeseen. Viiva ei kierrä soita, vesistöjä eikä muita esteitä – katso maasto kartalta.</div>' +
+    '<label class="cb"><input type="checkbox" id="nAjo">Ajoreitti autolla (teitä pitkin)</label>' +
+    '<div class="pieni">Kävellen opastus näyttää suoran suunnan ja etäisyyden kohteeseen. Viiva ei kierrä soita, vesistöjä eikä muita esteitä – katso maasto kartalta. ' +
+    'Ajoreitti lasketaan teitä pitkin omasta sijainnistasi (OpenStreetMapin tiet, OSRM-palvelu) ja tarvitsee verkkoyhteyden; laskettu reitti säilyy ilman verkkoakin. Tien päästä opastus jatkuu suorana suuntana. Reittipalkin ↗-napista reitin saa Google Mapsiin.</div>' +
     '<div class="napit"><button type="button" class="nappi" id="nPeru">Sulje</button></div></form>';
-  d.querySelectorAll('[data-nav]').forEach(r => r.onclick = () => { d.close(); navAloita(lista[+r.dataset.nav]); });
+  const ajo = () => d.querySelector('#nAjo').checked, kohde = k => ajo() ? Object.assign({}, k, { ajo: true }) : k;
+  d.querySelectorAll('[data-nav]').forEach(r => r.onclick = () => { const k = kohde(lista[+r.dataset.nav]); d.close(); navAloita(k); });
   if (T.nav) d.querySelector('#nLopeta').onclick = () => { d.close(); A.navLopeta(); };
-  d.querySelector('#nKartta').onclick = () => { d.close(); nakyma = 'kartta'; piirra(); ilmoita('Napauta kohdetta kartalla.'); napautusCb = (la, lo) => { napautusCb = null; navAloita({ lat: la, lon: lo, nimi: 'Valittu kohta' }); }; };
+  d.querySelector('#nKartta').onclick = () => { const a = ajo(); d.close(); nakyma = 'kartta'; piirra(); ilmoita('Napauta kohdetta kartalla.'); napautusCb = (la, lo) => { napautusCb = null; const k = { lat: la, lon: lo, nimi: 'Valittu kohta' }; navAloita(a ? Object.assign(k, { ajo: true }) : k); }; };
   d.querySelector('#nPeru').onclick = () => d.close();
   d.querySelector('#nHaku').onclick = () => hakuIkkuna();
   d.showModal();
 }
-// ---------- ajo-ohje autolla ----------
-// Tieverkon reititys tehdään puhelimen karttasovelluksessa (Google Maps -osoite avaa sovelluksen, jos se on asennettu, muuten selaimen).
+// ---------- ajoreitti Google Mapsiin (reittipalkin ↗-nappi) ----------
+// Google Maps -osoite avaa sovelluksen, jos se on asennettu, muuten selaimen.
 // Lähtöpaikaksi karttasovellus ottaa oman sijaintinsa.
 const ajoOsoite = k => 'https://www.google.com/maps/dir/?api=1&destination=' + k.lat.toFixed(6) + ',' + k.lon.toFixed(6) + '&travelmode=driving';
 function ajoAvaa(k) {
   const w = window.open(ajoOsoite(k), '_blank', 'noopener');
   if (!w) location.href = ajoOsoite(k);
   ilmoita('Ajo-ohje: ' + k.nimi);
-}
-// Valintaikkuna: navigoinnin kohde, Auto-merkinnät ensin, sitten muut merkinnät lähimmästä alkaen, tai kohta kartalta.
-function ajoIkkuna() {
-  const d = $('#dlg'), p = navPaikka(), ma = p ? k => Object.assign(k, { d: etaisyys(p[0], p[1], k.lat, k.lon) }) : k => k;
-  const lista = T.merkit.map(m => ma({ lat: m.lat, lon: m.lon, nimi: m.nimi || (MERKIT[m.laji] || MERKIT.muu)[0], kuvaus: (MERKIT[m.laji] || MERKIT.muu)[0], laji: m.laji }))
-    .sort((a, b) => (b.laji === 'auto') - (a.laji === 'auto') || (a.d || 0) - (b.d || 0)).slice(0, 12);
-  if (T.nav) lista.unshift(ma({ lat: T.nav.lat, lon: T.nav.lon, nimi: T.nav.nimi, kuvaus: 'Nykyinen navigointikohde' }));
-  d.innerHTML = '<form method="dialog"><h3>Ajo-ohje autolla</h3>' +
-    (lista.length ? '<div class="plista">' + lista.map((k, i) => '<div class="rivi" data-ajo="' + i + '"><span class="lajimerkki" style="background:' + (k.laji ? (MERKIT[k.laji] || MERKIT.muu)[1] : '#e8590c') + '">' + (k.laji ? (MERKIT[k.laji] || MERKIT.muu)[2] : '⚑') + '</span><div class="v"><b>' + e(k.nimi) + '</b><span class="pieni">' + e(k.kuvaus) + (k.d != null ? ' · ' + km(k.d) + ' linnuntietä' : '') + '</span></div></div>').join('') + '</div>'
-      : '<div class="pieni">Ei merkintöjä. Lisää esimerkiksi auton tai kokoontumispaikan merkintä, tai valitse kohta kartalta.</div>') +
-    '<button type="button" class="nappi" id="aHaku">Hae osoitteella</button><button type="button" class="nappi" id="aKartta">Valitse kohta kartalta</button>' +
-    '<label class="cb"><input type="checkbox" id="aUlkoinen">Avaa Google Mapsissa tämän kartan sijaan</label>' +
-    '<div class="pieni">Reitti lasketaan teitä pitkin omasta sijainnistasi (OpenStreetMapin tiet, OSRM-palvelu) ja piirretään tälle kartalle. Laskeminen tarvitsee verkkoyhteyden; laskettu reitti säilyy ilman verkkoakin. Tien päästä opastus jatkuu suorana suuntana kohteeseen. Puomit ja tien kunto eivät näy reitissä.</div>' +
-    '<div class="napit"><button type="button" class="nappi" id="aPeru">Sulje</button></div></form>';
-  const valitse = k => { d.close(); if (d.querySelector('#aUlkoinen').checked) ajoAvaa(k); else navAloita(Object.assign({}, k, { ajo: true })); };
-  d.querySelectorAll('[data-ajo]').forEach(r => r.onclick = () => valitse(lista[+r.dataset.ajo]));
-  d.querySelector('#aKartta').onclick = () => { const ulk = d.querySelector('#aUlkoinen').checked; d.close(); nakyma = 'kartta'; piirra(); ilmoita('Napauta kohdetta kartalla.'); napautusCb = (la, lo) => { napautusCb = null; const k = { lat: la, lon: lo, nimi: 'Valittu kohta' }; if (ulk) ajoAvaa(k); else navAloita(Object.assign(k, { ajo: true })); }; };
-  d.querySelector('#aPeru').onclick = () => d.close();
-  d.querySelector('#aHaku').onclick = () => hakuIkkuna();
-  d.showModal();
 }
 // ---------- osoite- ja paikkahaku ----------
 // Ensin Nominatim (OpenStreetMap; osoitteet, kylät, tunturit, järvet, rakennukset), ja jos se ei löydä mitään, Photon (sallii epätarkemman haun,
@@ -782,7 +763,6 @@ const A = {
     navNappi({ lat: m.lat, lon: m.lon, nimi: m.nimi || MERKIT[m.laji][0] });
   },
   nav() { navIkkuna(); },
-  ajo() { ajoIkkuna(); },
   haku() { hakuIkkuna(); },
   osLataa() {
     if (!navigator.onLine) { ilmoita('Lataus tarvitsee verkkoyhteyden.'); return; }
