@@ -7,7 +7,7 @@ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Pro
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  if (u.pathname.includes('/osoitteet/')) return;      // osoiteaineisto tallentuu sovelluksen tietokantaan, ei tänne toista kertaa
+  if (u.pathname.includes('/osoitteet/') || u.pathname.includes('/reitit/')) return;      // osoite- ja reittiaineisto tallentuvat sovelluksen tietokantaan, ei tänne toista kertaa
   e.respondWith(caches.open(NIMI).then(async c => {
     const tallessa = await c.match(e.request, { ignoreSearch: true });
     const verkosta = fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; });

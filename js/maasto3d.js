@@ -111,6 +111,29 @@ function tieTasot() {
   return tasot;
 }
 
+// Valmiit ulkoilureitit: valkoinen reuna ja lajin väri (REITTI_LAJIT sovellus.js:ssä); pyöräilyreitit katkoviivoina. Kulkeva reitti näkyy ajo-tasolla.
+const REITTI_TASOT = ['reititReuna', 'reititYht', 'reititKatko'];
+function reittiTasot() {
+  const nak = { visibility: reititPaalla() ? 'visible' : 'none' }, vari = ['match', ['get', 't']].concat(...Object.entries(REITTI_LAJIT).map(([k, v]) => [k, v[1]]), ['#3949ab']);
+  const lev = k => ['interpolate', ['linear'], ['zoom'], 10, 2 * k, 16, 4.5 * k], katko = ['in', ['get', 't'], ['literal', Object.keys(REITTI_LAJIT).filter(k => REITTI_LAJIT[k][2].length)]];
+  return [
+    { id: 'reititReuna', type: 'line', source: 'reitit', minzoom: 9, layout: Object.assign({ 'line-cap': 'round', 'line-join': 'round' }, nak), paint: { 'line-color': 'rgba(255,255,255,.8)', 'line-width': lev(1.9) } },
+    { id: 'reititYht', type: 'line', source: 'reitit', minzoom: 9, filter: ['!', katko], layout: Object.assign({ 'line-join': 'round' }, nak), paint: { 'line-color': vari, 'line-width': lev(1) } },
+    { id: 'reititKatko', type: 'line', source: 'reitit', minzoom: 9, filter: katko, layout: Object.assign({ 'line-join': 'round' }, nak), paint: { 'line-color': vari, 'line-width': lev(1), 'line-dasharray': [2.5, 1.5] } }
+  ];
+}
+// Reittiaineisto 3D-karttaan kerran (ja näkyvyys valinnan mukaan).
+function m3dReitit() {
+  const m = typeof M3D !== 'undefined' && M3D.kartta; if (!m || !M3D.valmis || !m.getSource('reitit')) return;
+  const nak = reititPaalla() ? 'visible' : 'none';
+  for (const id of REITTI_TASOT) if (m.getLayer(id) && m.getLayoutProperty(id, 'visibility') !== nak) m.setLayoutProperty(id, 'visibility', nak);
+  if (reititPaalla() && RT.data && M3D.data.reitit !== RT.data) {
+    M3D.data.reitit = RT.data;
+    m.getSource('reitit').setData({ type: 'FeatureCollection', features: RT.data.reitit.map(r => ({ type: 'Feature', properties: { id: r.id, t: r.t },
+      geometry: { type: 'MultiLineString', coordinates: r.osat.map(o => { const c = []; for (let i = 0; i < o.length; i += 2) c.push([o[i + 1], o[i]]); return c; }) } })) });
+  }
+}
+
 // ---------- näkymä ----------
 function m3dTyyli() {
   const K = kartta();
@@ -121,6 +144,7 @@ function m3dTyyli() {
       dem: { type: 'raster-dem', tiles: ['mkor://{z}/{x}/{y}'], tileSize: 256, minzoom: 11, maxzoom: 14, encoding: 'terrarium' },
       varjo: { type: 'raster-dem', tiles: ['mkor://{z}/{x}/{y}'], tileSize: 256, minzoom: 11, maxzoom: 14, encoding: 'terrarium' },
       viivat: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      reitit: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },      // valmiit ulkoilureitit (Lipas), m3dReitit
       rakennukset: { type: 'vector', tiles: ['mrak://{z}/{x}/{y}'], minzoom: 11, maxzoom: 14 }      // OpenMapTiles: rakennukset (taso 13→) ja tiet (pienet tiet 13→)
     },
     layers: [
@@ -128,6 +152,7 @@ function m3dTyyli() {
       { id: 'pohja', type: 'raster', source: 'pohja' },
       { id: 'varjo', type: 'hillshade', source: 'varjo', paint: { 'hillshade-exaggeration': .3, 'hillshade-shadow-color': '#26331f' } },
       ...tieTasot(),
+      ...reittiTasot(),
       { id: 'alueTayte', type: 'fill', source: 'viivat', filter: ['==', ['get', 'laji'], 'alue'], paint: { 'fill-color': '#b3128f', 'fill-opacity': .07 } },
       { id: 'alueReuna', type: 'line', source: 'viivat', filter: ['==', ['get', 'laji'], 'alue'], paint: { 'line-color': '#b3128f', 'line-width': 2.6, 'line-dasharray': [3, 2] } },
       { id: 'piirto', type: 'line', source: 'viivat', filter: ['==', ['get', 'laji'], 'piirto'], paint: { 'line-color': '#e8590c', 'line-width': 3 } },
@@ -165,10 +190,15 @@ async function m3dAvaa() {
   M3D.valmis = false; M3D.pohja = kartta().id;
   const m = M3D.kartta = new maplibregl.Map({ container: M3D.el, style: m3dTyyli(), center: b && lv.seuraa ? [b.lon, b.lat] : [lv.lon, lv.lat], zoom: Math.max(11, lv.z - 1), pitch: 60, bearing: k, maxPitch: 75, attributionControl: false, fadeDuration: 0 });
   window.M3D = M3D;
-  m.on('load', () => { M3D.valmis = true; m3dSeuraa(true); m3dTasot(); });
+  m.on('load', () => { M3D.valmis = true; m3dSeuraa(true); m3dTasot(); m3dReitit(); });
   m.on('dragstart', () => { if (lv.seuraa) { lv.seuraa = false; seuraaMerkki(); } });
   m.on('moveend', () => { const c = m.getCenter(); lv.lat = c.lat; lv.lon = c.lng; lv.z = m.getZoom() + 1; });      // 2D-kartta jatkaa samasta kohdasta
-  m.on('click', e => { if (napautusCb) napautusCb(e.lngLat.lat, e.lngLat.lng); });
+  m.on('click', e => {
+    if (napautusCb) { napautusCb(e.lngLat.lat, e.lngLat.lng); return; }
+    // reitin napautus: 12 px:n alue sormen ympäriltä
+    const tasot = REITTI_TASOT.filter(id => m.getLayer(id)), p = e.point, f = tasot.length && RT.data ? m.queryRenderedFeatures([[p.x - 12, p.y - 12], [p.x + 12, p.y + 12]], { layers: tasot }) : [];
+    const r = f.length && RT.data.reitit.find(x => x.id === f[0].properties.id); if (r) reittiIkkuna(r);
+  });
   m.on('error', e => { M3D.viimeVirhe = String(e && e.error && e.error.message || e); });
 }
 function m3dSulje(irrota) {
@@ -183,7 +213,7 @@ function m3dSulje(irrota) {
 // Kamera seuraa omaa sijaintia (kun keskitys on päällä) ja kääntyy kulkusuuntaan. Oma sijainti on kartan pinnalla makaava sininen piste ja nuoli.
 function m3dSeuraa(heti) {
   const m = M3D.kartta, b = kLive && kLive.vene; if (!m) return;
-  if (M3D.pohja !== kartta().id) { M3D.pohja = kartta().id; m.setStyle(m3dTyyli()); M3D.data = {}; m.once('styledata', () => m3dTasot()); }
+  if (M3D.pohja !== kartta().id) { M3D.pohja = kartta().id; m.setStyle(m3dTyyli()); M3D.data = {}; m.once('styledata', () => { m3dTasot(); m3dReitit(); }); }
   if (+m.getTerrain()?.exaggeration !== (T.as.korostus || 2)) m.setTerrain({ source: 'dem', exaggeration: T.as.korostus || 2 });
   const nakyvyys = rakennuksetPaalla() ? 'visible' : 'none';
   if (m.getLayer('rakennukset') && m.getLayoutProperty('rakennukset', 'visibility') !== nakyvyys) m.setLayoutProperty('rakennukset', 'visibility', nakyvyys);
