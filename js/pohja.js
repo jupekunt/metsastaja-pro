@@ -253,23 +253,26 @@ function laattaLista(b, z0, z1) {
 // Yksi karttanäkymä. v = {lat, lon, z, seuraa}: keskipiste ja zoomaus (z voi olla murtoluku, jolloin palat skaalataan).
 class Kartta {
   constructor(cv, v) { this.cv = cv; this.v = v; this.pts = []; this.vene = null; this.onMuutos = null; this.raf = 0; this._kuuntele(); }
+  // Piirtoalustan koko omissa yksiköissään. 3D-näkymässä elementti on näytöllä pienempi (kall.s) ja suurennetaan muunnoksessa, joten kokoa ei lueta elementistä.
+  lev() { const w = this.cv.clientWidth; return this.kall && w ? this.kall.cw : w; }      // piilotetun kartan koko on 0, jolloin sitä ei piirretä
+  kor() { const h = this.cv.clientHeight; return this.kall && h ? this.kall.ch : h; }
   sovita(pts) {
-    const W = this.cv.clientWidth, H = this.cv.clientHeight, v = this.v;
+    const W = this.lev(), H = this.kor(), v = this.v;
     const la = pts.map(p => p[1]), lo = pts.map(p => p[2]), la0 = Math.min(...la), la1 = Math.max(...la), lo0 = Math.min(...lo), lo1 = Math.max(...lo);
     let z = kartta().maxZ; for (; z > 3; z--) if (mx(lo1, z) - mx(lo0, z) <= W - 60 && my(la0, z) - my(la1, z) <= H - 60) break;
     v.z = z; v.lon = (lo0 + lo1) / 2; v.lat = latY((my(la0, 0) + my(la1, 0)) / 2, 0);
   }
   // Kulkusuuntaan käännetty kartta (kierto radiaaneina, 0 = pohjoinen ylhäällä): piirtoalue on näyttöä suurempi neliö, jota käännetään näytön keskipisteen ympäri.
   // Kallistetussa 3D-näkymässä (this.kall) piirtoalusta on näyttöä suurempi ja vene on sen alaosassa: ankkuri = kartan keskikohdan paikka piirtoalustalla.
-  ankkuri() { const W = this.cv.clientWidth, H = this.cv.clientHeight; return this.kall ? [W / 2, H - this.kall.ala] : [W / 2, H / 2]; }
-  koko() { const W = this.cv.clientWidth, H = this.cv.clientHeight; if (!this.kierto && !this.kall) return [W, H, W, H]; const a = this.ankkuri(), D = 2 * Math.ceil(Math.hypot(Math.max(a[0], W - a[0]), Math.max(a[1], H - a[1]))); return [W, H, D, D]; }
+  ankkuri() { const W = this.lev(), H = this.kor(); return this.kall ? [W / 2, H - this.kall.ala] : [W / 2, H / 2]; }
+  koko() { const W = this.lev(), H = this.kor(); if (!this.kierto && !this.kall) return [W, H, W, H]; const a = this.ankkuri(), D = 2 * Math.ceil(Math.hypot(Math.max(a[0], W - a[0]), Math.max(a[1], H - a[1]))); return [W, H, D, D]; }
   // näytön kohta -> piirtoalueen kohta (sama kuin näytön kohta, kun karttaa ei ole käännetty)
   virt(x, y) { const [, , vW, vH] = this.koko(), a = this.ankkuri(), k = this.kierto || 0, sx = x - a[0], sy = y - a[1], co = Math.cos(k), si = Math.sin(k); return [sx * co + sy * si + vW / 2, sy * co - sx * si + vH / 2]; }
   pyyda() { if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.piirra(); }); }
   siirra(dx, dy) { const v = this.v, k = this.kierto || 0; if (k) { const co = Math.cos(k), si = Math.sin(k); [dx, dy] = [dx * co + dy * si, dy * co - dx * si]; } v.lon = lonX(mx(v.lon, v.z) + dx, v.z); v.lat = rajaa(latY(my(v.lat, v.z) + dy, v.z), -80, 84); v.seuraa = false; this.pyyda(); if (this.onMuutos) this.onMuutos(); }
   // kx, ky = kohta, jonka ympäri zoomataan (sormien keskipiste); seuratessa aina veneen ympäri
   zoomaa(dz, kx, ky) {
-    const v = this.v, W = this.cv.clientWidth, H = this.cv.clientHeight, z1 = rajaa(v.z + dz, 4, ylaZ(nayttoKartta(v)));
+    const v = this.v, W = this.lev(), H = this.kor(), z1 = rajaa(v.z + dz, 4, ylaZ(nayttoKartta(v)));
     if (z1 === v.z) return;
     // Zoomataan sormien tai hiiren kohtaan. Venettä seurataan edelleen vain, jos kohta on veneen vieressä.
     if (kx != null && v.seuraa && Math.hypot(kx - this.ankkuri()[0], ky - this.ankkuri()[1]) > 70) { v.seuraa = false; if (this.onMuutos) this.onMuutos(); }
@@ -284,7 +287,7 @@ class Kartta {
     if (!K) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
     const r = cv.parentElement.getBoundingClientRect(), sx = e.clientX - r.left - K.bx, sy = e.clientY - r.top - K.by, si = Math.sin(K.th), ni = sy * si + K.P * Math.cos(K.th);
     const d = Math.max(-0.9 * K.P / si, ni > 1 ? Math.min(3 * K.dmax, -K.P * sy / ni) : 3 * K.dmax), m = K.P / (K.P + d * si);      // d = etäisyys veneestä eteenpäin kartan tasolla, m = mittakaava sillä etäisyydellä
-    return [cv.clientWidth / 2 + sx / m, cv.clientHeight - K.ala - d];
+    return [this.lev() / 2 + sx / m, this.kor() - K.ala - d];
   }
   _kuuntele() {
     const cv = this.cv, os = new Map(); let veto = false;
@@ -437,8 +440,11 @@ function kallistusAseta() {
   // Perspektiivi annetaan kartan omassa muunnoksessa (ei emoelementin perspective-ominaisuutena): katoamispiste on muunnoksen keskipiste eli veneen kohta,
   // joten kuva on sama, mutta merkit, mittarit ja napit eivät joudu samaan kolmiulotteiseen tilaan (iPadin Safari piirsi ne muuten väärässä järjestyksessä).
   p.style.perspective = p.style.perspectiveOrigin = ''; p.classList.add('k3d');
-  Object.assign(cv.style, { position: 'absolute', left: (W - cw) / 2 + 'px', top: by - dmax + 'px', width: cw + 'px', height: ch + 'px', transformOrigin: '50% ' + dmax + 'px', transform: 'perspective(' + P + 'px) rotateX(45deg)' });
-  kLive.kall = { W, H, P, th: 45 * RAD, bx: W / 2, by, ala, dmax };
+  // Elementti pidetään näytöllä enintään 3800 laitepikselin kokoisena ja suurennetaan muunnoksessa kertoimella s: osa Android-puhelimista
+  // näyttää elementistä vain 4096 laitepikseliä (kartta katkesi kohteen etupuolelta, loppu jäi tyhjäksi). Kuva pysyy samana.
+  const s = Math.max(1, Math.max(cw, ch) * (window.devicePixelRatio || 1) / 3800);
+  Object.assign(cv.style, { position: 'absolute', left: (W - cw / s) / 2 + 'px', top: by - dmax / s + 'px', width: cw / s + 'px', height: ch / s + 'px', transformOrigin: '50% ' + dmax / s + 'px', transform: 'perspective(' + P + 'px) rotateX(45deg)' + (s > 1 ? ' scale(' + s + ')' : '') });
+  kLive.kall = { W, H, P, th: 45 * RAD, bx: W / 2, by, ala, dmax, cw, ch, s };
 }
 function karttaUudelleen() {
   if (nakyma === 'yksi' && kYksi && kYksi.cv.isConnected) kYksi.piirra();
@@ -536,7 +542,7 @@ const TUNNIT = [0, 3, 6, 12, 24];
 // Piirtoalustan kulmat kartalla: toimii myös käännetyssä ja kallistetussa kartassa.
 const nakymaRajat = k => { const [W, H, vW, vH] = k.koko(), v = k.v, x = mx(v.lon, v.z), y = my(v.lat, v.z); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const [a, b] of [[0, 0], [W, 0], [0, H], [W, H]]) { const q = k.virt(a, b); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); } return { lo0: lonX(x + x0 - vW / 2, v.z), lo1: lonX(x + x1 - vW / 2, v.z), la1: latY(y + y0 - vH / 2, v.z), la0: latY(y + y1 - vH / 2, v.z) }; };
 // Onko karttaa siirretty tai zoomattu niin paljon, että tiedot pitää hakea uudelleen?
-const siirtynyt = n => { if (!n || !kLive) return true; const v = lv, W = kLive.cv.clientWidth, H = kLive.cv.clientHeight; return Math.abs(v.z - n.z) > 0.8 || Math.hypot(mx(v.lon, v.z) - mx(n.lon, v.z), my(v.lat, v.z) - my(n.lat, v.z)) > 0.35 * Math.min(W, H); };
+const siirtynyt = n => { if (!n || !kLive) return true; const v = lv, W = kLive.lev(), H = kLive.kor(); return Math.abs(v.z - n.z) > 0.8 || Math.hypot(mx(v.lon, v.z) - mx(n.lon, v.z), my(v.lat, v.z) - my(n.lat, v.z)) > 0.35 * Math.min(W, H); };
 const nakymaNyt = () => ({ lat: lv.lat, lon: lv.lon, z: lv.z });
 
 async function tuuliHae() {

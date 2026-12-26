@@ -790,7 +790,7 @@ function merkit3d(k, X, Y, vW, vH, z) {
   if (!K || !kyltit.length) { el.hidden = true; el.dataset.kyltit = 0; return; }
   const dpr = Math.min(window.devicePixelRatio || 1, 2); el.hidden = false; el.width = K.W * dpr; el.height = K.H * dpr;
   const c = el.getContext('2d'); c.scale(dpr, dpr);
-  const a = k.ankkuri(), kr = k.kierto || 0, co = Math.cos(kr), si = Math.sin(kr), sth = Math.sin(K.th), cth = Math.cos(K.th), cw = k.cv.clientWidth / 2;
+  const a = k.ankkuri(), kr = k.kierto || 0, co = Math.cos(kr), si = Math.sin(kr), sth = Math.sin(K.th), cth = Math.cos(K.th), cw = k.lev() / 2;
   let lista = [];
   for (const ky of kyltit) {
     const qx = ky.x - vW / 2, qy = ky.y - vH / 2, px = a[0] + qx * co - qy * si, py = a[1] + qx * si + qy * co, d = a[1] - py, m = K.P / (K.P + d * sth);
